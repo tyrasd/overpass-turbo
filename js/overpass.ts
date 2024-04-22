@@ -5,6 +5,7 @@ import * as L from "leaflet";
 import configs from "./configs";
 import L_GeoJsonNoVanish, {type RenderMode} from "./GeoJsonNoVanish";
 import {HttpError, request} from "./httpRequest";
+import i18n from "./i18n";
 import {RuleSet, TextStyle} from "./jsmapcss";
 import {htmlentities, yieldToBrowser} from "./misc";
 import L_OSM4Leaflet from "./OSM4Leaflet";
@@ -131,7 +132,9 @@ class Overpass {
     }
     overpass.fire(
       "onProgress",
-      `calling ${query_lang === "SQL" ? "SQL Server" : "Overpass API interpreter"}`,
+      query_lang === "SQL"
+        ? "calling SQL Server"
+        : i18n.t("waiter.calling_api"),
       (callback) => {
         // kill the query on abort
         overpass.ajax_request.abort();
@@ -155,9 +158,11 @@ class Overpass {
       const scale = Math.floor(Math.log(data_amount) / Math.log(10));
       data_amount =
         Math.round(data_amount / Math.pow(10, scale)) * Math.pow(10, scale);
-      if (data_amount < 1000) data_txt = `${data_amount} bytes`;
-      else if (data_amount < 1000000) data_txt = `${data_amount / 1000} kB`;
-      else data_txt = `${data_amount / 1000000} MB`;
+      if (data_amount < 1000)
+        data_txt = `${data_amount} ${i18n.t("waiter.bytes")}`;
+      else if (data_amount < 1000000)
+        data_txt = `${data_amount / 1000} ${i18n.t("waiter.kilobytes")}`;
+      else data_txt = `${data_amount / 1000000} ${i18n.t("waiter.megabytes")}`;
       let data_elements;
       if (response.xml) {
         data_elements = response.xml.documentElement.childElementCount;
@@ -174,7 +179,10 @@ class Overpass {
         typeof data == "object" &&
         ((response.xml && $("remark", data).length > 0) ||
           (data.remark && data.remark.length > 0));
-      overpass.fire("onProgress", `received about ${data_txt} of data`);
+      overpass.fire(
+        "onProgress",
+        i18n.t("waiter.received_data").replace("{{data_amount}}", data_txt)
+      );
       overpass.fire(
         "onDataReceived",
         data_amount,
@@ -204,7 +212,7 @@ class Overpass {
               pois: number;
             };
           };
-          overpass.fire("onProgress", "parsing data");
+          overpass.fire("onProgress", i18n.t("waiter.parsing_data"));
           await yieldToBrowser();
           if (
             typeof data == "string" ||
@@ -523,7 +531,7 @@ class Overpass {
 
             overpass.osmLayer = new L_OSM4Leaflet(null, {
               afterParse() {
-                overpass.fire("onProgress", "rendering geoJSON");
+                overpass.fire("onProgress", i18n.t("waiter.rendering"));
               },
               baseLayerClass: L_GeoJsonNoVanish,
               baseLayerOptions: {
@@ -765,7 +773,7 @@ class Overpass {
             if (!shouldCacheOnly) overpass.fire("onGeoJsonReady");
 
             // print raw data
-            overpass.fire("onProgress", "printing raw data");
+            overpass.fire("onProgress", i18n.t("waiter.printing_raw_data"));
             await yieldToBrowser();
             overpass.resultText = response.text;
             overpass.fire("onRawDataPresent");
@@ -791,7 +799,7 @@ class Overpass {
                     $("osm", data).children().not("note,meta,bounds,area")
                       .length == 0)
                 )
-                  empty_msg = "only areas returned";
+                  empty_msg = "waiter.only_areas_returned";
                 else if (
                   (data_mode == "json" &&
                     data.elements.some((e) => e.type === "node")) ||
@@ -799,7 +807,7 @@ class Overpass {
                     $("osm", data).children().filter("node").length > 0)
                 )
                   // check for "ids_only" or "tags" on nodes
-                  empty_msg = "no coordinates returned";
+                  empty_msg = "waiter.no_coordinates_returned";
                 else if (
                   (data_mode == "json" &&
                     data.elements.some((e) => e.type === "way") &&
@@ -813,7 +821,7 @@ class Overpass {
                       .filter("nd").length == 0)
                 )
                   // check for "ids_only" or "tags" on ways
-                  empty_msg = "no coordinates returned";
+                  empty_msg = "waiter.no_coordinates_returned";
                 else if (
                   (data_mode == "json" &&
                     data.elements.some((e) => e.type === "relation") &&
@@ -829,14 +837,14 @@ class Overpass {
                       .filter("member").length == 0)
                 )
                   // check for "ids_only" or "tags" on relations
-                  empty_msg = "no coordinates returned";
-                else empty_msg = "no visible data";
+                  empty_msg = "waiter.no_coordinates_returned";
+                else empty_msg = "waiter.no_visible_data";
               } else if (data_mode == "error") {
-                empty_msg = "an error occured";
+                empty_msg = "waiter.an_error_occured";
               } else if (data_mode == "unknown") {
-                empty_msg = "unstructured data returned";
+                empty_msg = "waiter.unstructured_data_returned";
               } else {
-                empty_msg = "received empty dataset";
+                empty_msg = "waiter.received_empty_dataset";
               }
               // show why there is an empty map
               overpass.fire("onEmptyMap", empty_msg, data_mode);
@@ -852,17 +860,18 @@ class Overpass {
     }
     function onErrorCb(error: unknown) {
       console.error("error during the Overpass API request", error);
-      overpass.fire("onProgress", "error during ajax call");
+      overpass.fire("onProgress", i18n.t("waiter.error_during_ajax_call"));
       let errmsg = "";
       if (error instanceof HttpError) {
         overpass.resultText = error.body;
-        errmsg += `<p>Error-Code: ${htmlentities(error.statusText)} (${
+        errmsg += `<p>${i18n
+          .t("waiter.error_code")
+          .replace("{{textStatus}}", htmlentities(error.statusText))} (${
           error.status
         })</p>`;
       } else {
         // the request didn't yield a response at all
-        errmsg +=
-          "<p>Request rejected. (e.g. server not found, request blocked by browser addon, request redirected, internal server errors, etc.)</p>";
+        errmsg += `<p>${i18n.t("waiter.request_rejected")}</p>`;
       }
       overpass.fire("onAjaxError", errmsg);
       // closing wait spinner
