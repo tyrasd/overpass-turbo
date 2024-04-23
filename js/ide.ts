@@ -255,7 +255,7 @@ class IDE {
   // == public methods ==
 
   async init() {
-    this.waiter.addInfo(i18n.t("waiter.ide_starting_up"));
+    this.waiter.addInfo("ide starting up");
     $("#overpass-turbo-version").html(
       `overpass-turbo <code>${import.meta.env.VITE_GIT_VERSION}</code>`
     );
@@ -283,7 +283,7 @@ class IDE {
       $("#warning-unsupported-browser").addClass("is-active");
     }
     // load settings
-    this.waiter.addInfo(i18n.t("waiter.load_settings"));
+    this.waiter.addInfo("load settings");
     settings.load();
     // apply the color theme as early as possible to avoid a flash of the
     // wrong scheme
@@ -299,7 +299,7 @@ class IDE {
       $(".mobile-only").hide();
     }
     // translate ui
-    this.waiter.addInfo(i18n.t("waiter.translate_ui"));
+    this.waiter.addInfo("translate ui");
     await i18n.translate();
     await this.initAfterI18n();
   }
