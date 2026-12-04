@@ -90,6 +90,7 @@
   "settings.section.export": "Export",
   "settings.export_image_scale": "Show scale on exported images.",
   "settings.export_image_attr": "Show attribution on exported images.",
+  "settings.reset_confirm": "Reset overpass turbo? This deletes all your settings and saved queries, including custom servers and tile servers. This cannot be undone.",
   "save.title": "Save",
   "save.enter_name": "Enter a name for this query",
   "load.title": "Load",

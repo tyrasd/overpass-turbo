@@ -2829,7 +2829,7 @@ class IDE {
     $("#settings-dialog").removeClass("is-active");
   }
   onSettingsReset() {
-    if (!window.confirm("Reset?")) return;
+    if (!window.confirm(i18n.t("settings.reset_confirm"))) return;
     settings.reset();
     location.reload();
   }
