@@ -2076,6 +2076,8 @@ class IDE {
       geojson = geojson && JSON.parse(constructGeojsonString(geojson));
       if (!geojson) return i18n.t("export.KML.no_data");
       else {
+        for (const feature of geojson.features)
+          feature.properties = stringifyNestedProperties(feature.properties);
         return tokml(geojson, {
           documentName: "overpass-turbo.eu export",
           documentDescription:
@@ -3009,6 +3011,19 @@ class IDE {
 const ide = new IDE();
 
 export default ide;
+
+/* KML ExtendedData values can only be text, so nested values such as
+ * `@relations` are written as JSON instead of "[object Object]". */
+export function stringifyNestedProperties(
+  p: GeoJSON.GeoJsonProperties
+): GeoJSON.GeoJsonProperties {
+  if (!p) return p;
+  const result = {};
+  for (const k in p)
+    result[k] =
+      p[k] !== null && typeof p[k] === "object" ? JSON.stringify(p[k]) : p[k];
+  return result;
+}
 
 export function flattenProperties(
   p: GeoJSON.GeoJsonProperties,
