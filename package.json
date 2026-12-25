@@ -44,7 +44,7 @@
     "@rollup/plugin-inject": "^5.0.5",
     "@types/colormap": "^2.3.4",
     "@types/jquery": "^4.0.1",
-    "@types/leaflet": "^1.9.22",
+    "@types/leaflet": "^1.9.23",
     "@types/papaparse": "^5.5.3",
     "happy-dom": "^21.0.4",
     "peggy": "^5.1.1",
