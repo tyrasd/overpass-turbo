@@ -81,8 +81,8 @@ importers:
         specifier: ^1.0.0
         version: 1.0.0
       tag2link:
-        specifier: ^2026.10.21
-        version: 2026.10.21
+        specifier: ^2026.12.21
+        version: 2026.12.21
       togpx:
         specifier: github:tyrasd/togpx#4396a386fd179be6876f7443438909d524651eed
         version: https://codeload.github.com/tyrasd/togpx/tar.gz/4396a386fd179be6876f7443438909d524651eed
@@ -1717,8 +1717,8 @@ packages:
     resolution: {integrity: sha512-qsjeeq5YjBZ5eMdFuUa4ZosMLxgr5RZ+F+Y1OrDhuOCEInRMA3x74XdBtggJcj9kOeInz0WE+LgCPDkZFlBYJw==}
     engines: {node: '>=12.0.0'}
 
-  tag2link@2026.10.21:
-    resolution: {integrity: sha512-5yByCo7CxZ/zXaxQ732EXSui3LPXKf9YIlGcOkm/d20Pv387MKaqbyrpoMjsDrbBm4V9RcP2GUXGUZISeWNQjw==}
+  tag2link@2026.12.21:
+    resolution: {integrity: sha512-lpL39U2QL86w4fiUKK01DW9gHAw1a2jG6C6nX4eF3yeG6K9KUus5N6P+szCPO5R8tbvBVKoF2TUEJvqZsR/rCA==}
 
   tap@0.4.13:
     resolution: {integrity: sha512-DRPT9T2qqeUQ9nC8nwnZPQQnKA+bVhzaNrIDoFETFqWLXGOvil/JMhuWj5uO6XeNzIdvvPKLqPHQzIkJnjNnDQ==}
@@ -3389,7 +3389,7 @@ snapshots:
 
   svg-pathdata@6.0.3: {}
 
-  tag2link@2026.10.21: {}
+  tag2link@2026.12.21: {}
 
   tap@0.4.13:
     dependencies:
