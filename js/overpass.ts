@@ -10,7 +10,6 @@ import {RuleSet, TextStyle} from "./jsmapcss";
 import {htmlentities, yieldToBrowser} from "./misc";
 import L_OSM4Leaflet from "./OSM4Leaflet";
 import {featurePopupContent} from "./popup";
-import L_PopupIcon from "./PopupIcon"; // eslint-disable-line @typescript-eslint/no-unused-vars
 import settings from "./settings";
 
 export type QueryLang = "xml" | "OverpassQL" | "SQL";
