@@ -17,7 +17,7 @@
   },
   "dependencies": {
     "@fortawesome/fontawesome-free": "^5.15.4",
-    "@openstreetmap/id-tagging-schema": "^7.3.0",
+    "@openstreetmap/id-tagging-schema": "^7.4.0",
     "bulma": "^1.0.4",
     "canvg": "4.0.3",
     "codemirror": "~5.65.21",

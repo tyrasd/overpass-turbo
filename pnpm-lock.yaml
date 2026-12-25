@@ -24,8 +24,8 @@ importers:
         specifier: ^5.15.4
         version: 5.15.4
       '@openstreetmap/id-tagging-schema':
-        specifier: ^7.3.0
-        version: 7.3.0
+        specifier: ^7.4.0
+        version: 7.4.0
       bulma:
         specifier: ^1.0.4
         version: 1.0.4
@@ -156,8 +156,8 @@ packages:
     resolution: {integrity: sha512-tJaT+RbYGJYStt7wI3cq4Nl4SXxG8W7JDG5DMJu97V25RnbNg3QtQtf+KD+VLjNpWKYsRvXDNmNrBgEETr1ifA==}
     hasBin: true
 
-  '@openstreetmap/id-tagging-schema@7.3.0':
-    resolution: {integrity: sha512-z2nQgHLNwCjebDxlKBaERjg02UmcJyemAtsXExJFlXNNc4K9l7EdtfkGs064Y0IgzUltmUxM/FeUBRyhb4kv6w==}
+  '@openstreetmap/id-tagging-schema@7.4.0':
+    resolution: {integrity: sha512-xWLCFcleu2A/rJxrC5qtXlm4nmyllbStgffotzNiSsP8yR8ugUk8Qfl87LHiX/kf9mY4aMcW/eQj247EpLIlTg==}
     engines: {node: '>=22'}
 
   '@oxc-project/runtime@0.155.0':
@@ -1978,7 +1978,7 @@ snapshots:
       get-stream: 6.0.1
       minimist: 1.2.8
 
-  '@openstreetmap/id-tagging-schema@7.3.0': {}
+  '@openstreetmap/id-tagging-schema@7.4.0': {}
 
   '@oxc-project/runtime@0.155.0': {}
 
