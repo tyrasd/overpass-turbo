@@ -2,6 +2,8 @@
  * @author bbecquet
  * @license MIT
  * @see github.com/bbecquet/Leaflet.PolylineOffset
+ *
+ * Ported to Leaflet 2, which the original does not support.
  */
 import * as L from "leaflet";
 
@@ -83,34 +85,32 @@ const PolylineOffset = {
   offsetPointLine: function (points, distance) {
     const offsetSegments = [];
 
-    forEachPair(
-      points,
-      L.bind((a, b) => {
-        if (a.x === b.x && a.y === b.y) {
-          return;
-        }
+    forEachPair(points, (a, b) => {
+      if (a.x === b.x && a.y === b.y) {
+        return;
+      }
 
-        // angles in (-PI, PI]
-        const segmentAngle = Math.atan2(a.y - b.y, a.x - b.x);
-        const offsetAngle = segmentAngle - Math.PI / 2;
+      // angles in (-PI, PI]
+      const segmentAngle = Math.atan2(a.y - b.y, a.x - b.x);
+      const offsetAngle = segmentAngle - Math.PI / 2;
 
-        offsetSegments.push({
-          offsetAngle: offsetAngle,
-          original: [a, b],
-          offset: [
-            translatePoint(a, distance, offsetAngle),
-            translatePoint(b, distance, offsetAngle)
-          ]
-        });
-      }, this)
-    );
+      offsetSegments.push({
+        offsetAngle: offsetAngle,
+        original: [a, b],
+        offset: [
+          translatePoint(a, distance, offsetAngle),
+          translatePoint(b, distance, offsetAngle)
+        ]
+      });
+    });
 
     return offsetSegments;
   },
 
   offsetPoints: function (pts, options) {
     const offsetSegments = this.offsetPointLine(
-      L.LineUtil.simplify(pts, options.smoothFactor),
+      // short segments result in circles, hence simplify more than Leaflet does
+      L.LineUtil.simplify(pts, Math.max(1, options.smoothFactor)),
       options.offset
     );
     return this.joinLineSegments(offsetSegments, options.offset);
@@ -131,12 +131,9 @@ const PolylineOffset = {
 
     if (first && last) {
       joinedPoints.push(first.offset[0]);
-      forEachPair(
-        segments,
-        L.bind(function (s1, s2) {
-          joinedPoints = joinedPoints.concat(this.joinSegments(s1, s2, offset));
-        }, this)
-      );
+      forEachPair(segments, (s1, s2) => {
+        joinedPoints = joinedPoints.concat(this.joinSegments(s1, s2, offset));
+      });
       joinedPoints.push(last.offset[1]);
     }
 
@@ -200,43 +197,30 @@ const PolylineOffset = {
   }
 };
 
-// Modify the L.Polyline class by overwriting the projection function
-L.Polyline.include({
-  _projectLatlngs: function (latlngs, result, projectedBounds) {
-    const isFlat = latlngs.length > 0 && latlngs[0] instanceof L.LatLng;
-
-    if (isFlat) {
-      let ring = latlngs.map(
-        L.bind(function (ll) {
-          const point = this._map.latLngToLayerPoint(ll);
-          if (projectedBounds) {
-            projectedBounds.extend(point);
-          }
-          return point;
-        }, this)
-      );
-
-      // Offset management hack ---
-      if (this.options.offset) {
-        ring = PolylineOffset.offsetPoints(ring, this.options);
-      }
-      // Offset management hack END ---
-
-      result.push(ring.map((xy) => L.point(xy.x, xy.y)));
-    } else {
-      latlngs.forEach(
-        L.bind(function (ll) {
-          this._projectLatlngs(ll, result, projectedBounds);
-        }, this)
-      );
-    }
+declare module "leaflet" {
+  interface PathDefaults {
+    /** the distance in pixels to draw a line next to its actual position */
+    offset?: number;
   }
-});
+}
 
+// Modify the L.Polyline class by extending the projection function
+const projectLatlngs = L.Polyline.prototype._projectLatlngs;
 L.Polyline.include({
-  setOffset: function (offset) {
-    this.options.offset = offset;
-    this.redraw();
-    return this;
+  _projectLatlngs(
+    this: L.Polyline,
+    latlngs: L.LatLng[],
+    result: L.Point[][],
+    projectedBounds: L.Bounds
+  ) {
+    // calls this method again for each line if there are several of them
+    projectLatlngs.call(this, latlngs, result, projectedBounds);
+    if (!this.options.offset || !L.LineUtil.isFlat(latlngs)) return;
+    const line = PolylineOffset.offsetPoints(result.pop(), this.options).map(
+      ({x, y}) => new L.Point(x, y)
+    );
+    // otherwise the line vanishes if only its actual position is out of view
+    line.forEach((point) => projectedBounds.extend(point));
+    result.push(line);
   }
 });
