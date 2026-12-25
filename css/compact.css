@@ -59,13 +59,6 @@
     margin-top: 10px;
   }
 
-  .CodeMirror {
-    line-height: 1.2em;
-  }
-  #editor .CodeMirror-scroll {
-    height: auto;
-    overflow-x: auto;
-  }
   #editor textarea {
     padding: 0;
     width: 100%;
@@ -74,11 +67,11 @@
     min-height: 300px;
     font-family: monospace;
   }
-  #data .CodeMirror-scroll {
-    height: 100%;
-    overflow-x: auto;
+  #editor .cm-editor {
+    height: auto;
   }
-  .CodeMirror-lines {
+  #editor .cm-content,
+  #data .cm-content {
     padding: 0;
   }
   .tabs {

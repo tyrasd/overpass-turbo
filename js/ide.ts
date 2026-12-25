@@ -1,12 +1,11 @@
 import {Canvg} from "canvg";
-import CodeMirror from "codemirror";
 import {default as colorbrewer} from "colorbrewer";
 import colormap from "colormap";
+// global ide object
+import {debounce} from "es-toolkit";
 import html2canvas from "html2canvas";
 import $ from "jquery";
 import * as L from "leaflet";
-// global ide object
-import debounce from "lodash/debounce";
 import togpx from "togpx";
 import tokml from "tokml";
 
@@ -14,6 +13,12 @@ import Autorepair from "./autorepair";
 //import { schemegroups as colorbrewer } from "colorbrewer";
 import configs from "./configs";
 import {type DialogButton, showDialog} from "./dialog";
+import {
+  createDataViewer,
+  createPlainEditor,
+  createQueryEditor,
+  type Editor
+} from "./editor";
 import {
   ffs_construct_query,
   ffs_invalidateCache,
@@ -80,21 +85,6 @@ type ComboboxItem = string | {value: string; label: string};
 interface DataSource {
   mode: string;
   options: Record<string, string>;
-}
-
-/**
- * the subset of the CodeMirror API used by the IDE. it is also implemented by
- * the plain textarea fallback (see `settings.use_rich_editor`).
- */
-interface Editor {
-  getValue(): string;
-  setValue(value: string): void;
-  lineCount(): number;
-  addLineClass(line: number, where: string, className: string): void;
-  removeLineClass(line: number, where: string, className: string): void;
-  getOption(option: string): unknown;
-  setOption(option: string, value: unknown): void;
-  on(event: string, handler: (editor: Editor) => void): void;
 }
 
 /** the leaflet map, including the layers/controls attached to it by the IDE */
@@ -391,114 +381,17 @@ class IDE {
       "<span class='ui-resizable-handle ui-resizable-se ui-icon ui-icon-gripsmall-diagonal-se'/>"
     );
 
-    // init codemirror
-    $<HTMLTextAreaElement>("#editor textarea")[0].value =
-      settings.code["overpass"];
+    // init the query editor
+    const textarea = $<HTMLTextAreaElement>("#editor textarea")[0];
+    textarea.value = settings.code["overpass"];
     if (settings.use_rich_editor) {
-      CodeMirror.defineMIME("text/x-overpassQL", {
-        name: "clike",
-        keywords: (function (str) {
-          const r = {};
-          const a = str.split(" ");
-          for (const ai of a) r[ai] = true;
-          return r;
-        })(
-          "out json xml custom popup timeout maxsize bbox" + // initial declarations
-            " date diff adiff" + //attic declarations
-            " foreach" + // block statements
-            " relation rel way node is_in area around user uid user_touched uid_touched newer changed poly pivot nwr nw nr wr derived" + // queries
-            " out meta body skel tags ids count qt asc" + // actions
-            " center bb geom" // geometry types
-          //+"r w n br bw" // recursors
-        )
-      });
-      CodeMirror.defineMIME("text/x-overpassXML", "xml");
-      CodeMirror.defineMode("xml+mustache", (config) =>
-        CodeMirror.multiplexingMode(
-          CodeMirror.multiplexingMode(CodeMirror.getMode(config, "xml"), {
-            open: "{{",
-            close: "}}",
-            mode: CodeMirror.getMode(config, "text/plain"),
-            delimStyle: "mustache"
-          }),
-          {
-            open: "{{style:",
-            close: "}}",
-            mode: CodeMirror.getMode(config, "text/css"),
-            delimStyle: "mustache"
-          }
-        )
-      );
-      CodeMirror.defineMode("ql+mustache", (config) =>
-        CodeMirror.multiplexingMode(
-          CodeMirror.multiplexingMode(
-            CodeMirror.getMode(config, "text/x-overpassQL"),
-            {
-              open: "{{",
-              close: "}}",
-              mode: CodeMirror.getMode(config, "text/plain"),
-              delimStyle: "mustache"
-            }
-          ),
-          {
-            open: "{{style:",
-            close: "}}",
-            mode: CodeMirror.getMode(config, "text/css"),
-            delimStyle: "mustache"
-          }
-        )
-      );
-      CodeMirror.defineMode("sql+mustache", (config) =>
-        CodeMirror.multiplexingMode(
-          CodeMirror.multiplexingMode(
-            CodeMirror.getMode(config, "text/x-sql"),
-            {
-              open: "{{",
-              close: "}}",
-              mode: CodeMirror.getMode(config, "text/plain"),
-              delimStyle: "mustache"
-            }
-          ),
-          {
-            open: "{{style:",
-            close: "}}",
-            mode: CodeMirror.getMode(config, "text/css"),
-            delimStyle: "mustache"
-          }
-        )
-      );
-      const autoCloseTagsOptions = {
-        indentTags: ["osm-script", "query", "union", "foreach", "difference"]
-      };
       const onCodeChange = debounce(
-        async (e) => {
-          settings.code["overpass"] = e.getValue();
+        async () => {
+          settings.code["overpass"] = ide.getRawQuery();
           settings.save();
           await ide.getQuery({});
-          const query_lang = ide.getQueryLang();
           // update syntax highlighting mode
-          switch (query_lang) {
-            case "xml":
-              if (e.getOption("mode") != "xml+mustache") {
-                e.setOption("autoCloseTags", autoCloseTagsOptions);
-                e.setOption("matchBrackets", false);
-                e.setOption("mode", "xml+mustache");
-              }
-              break;
-            case "SQL":
-              if (e.getOption("mode") != "sql+mustache") {
-                e.setOption("autoCloseTags", false);
-                e.setOption("matchBrackets", true);
-                e.setOption("mode", "sql+mustache");
-              }
-              break;
-            default:
-              if (e.getOption("mode") != "ql+mustache") {
-                e.setOption("autoCloseTags", false);
-                e.setOption("matchBrackets", true);
-                e.setOption("mode", "ql+mustache");
-              }
-          }
+          ide.codeEditor.setLanguage(ide.getQueryLang());
           // check for inactive ui elements
           const bbox_filter = $(".leaflet-control-buttons-bboxfilter");
           if (ide.getRawQuery().match(/\{\{bbox\}\}/)) {
@@ -519,35 +412,14 @@ class IDE {
           }
         },
         100,
-        {leading: true, trailing: true}
+        {edges: ["leading", "trailing"]}
       );
-      ide.codeEditor = CodeMirror.fromTextArea($("#editor textarea")[0], {
-        lineNumbers: true,
-        lineWrapping: true,
-        mode: "text/plain",
-        autoCloseTags: autoCloseTagsOptions
-      });
-      ide.codeEditor.on("change", onCodeChange);
+      ide.codeEditor = createQueryEditor(textarea, onCodeChange);
       // fire change handler after initialization
-      onCodeChange(ide.codeEditor);
+      onCodeChange();
     } else {
-      // use non-rich editor
-      const textarea = $("#editor textarea")[0] as HTMLTextAreaElement &
-        Partial<Editor>;
-      textarea.getValue = function () {
-        return this.value;
-      };
-      textarea.setValue = function (v: string) {
-        this.value = v;
-      };
-      textarea.lineCount = function () {
-        return this.value.split(/\r\n|\r|\n/).length;
-      };
-      textarea.addLineClass = function () {};
-      textarea.removeLineClass = function () {};
-      ide.codeEditor = textarea as unknown as Editor;
-      $("#editor textarea").bind("input change", (e) => {
-        settings.code["overpass"] = (e.target as typeof textarea).getValue();
+      ide.codeEditor = createPlainEditor(textarea, () => {
+        settings.code["overpass"] = ide.getRawQuery();
         settings.save();
       });
     }
@@ -557,19 +429,13 @@ class IDE {
       ide.codeEditor.setValue(args.query);
     }
     // init dataviewer
-    ide.dataViewer = CodeMirror($("#data")[0], {
-      value: "no data loaded yet",
-      lineNumbers: true,
-      readOnly: true,
-      mode: "javascript"
-    });
+    ide.dataViewer = createDataViewer($("#data")[0], "no data loaded yet");
 
     // CodeMirror picks its theme via an option, so it cannot follow the
     // `data-theme` attribute through CSS like the rest of the ui does
     onThemeChange((theme) => {
-      const cmTheme = theme === "dark" ? "nord" : "default";
-      ide.codeEditor?.setOption?.("theme", cmTheme);
-      ide.dataViewer.setOption("theme", cmTheme);
+      ide.codeEditor.setTheme(theme);
+      ide.dataViewer.setTheme(theme);
     });
 
     // init leaflet
@@ -1131,13 +997,8 @@ class IDE {
       ide.highlightError(linenumber);
     };
     overpass.handlers["onRawDataPresent"] = function () {
-      ide.dataViewer.setOption("mode", overpass.resultType);
-      try {
-        ide.dataViewer.setValue(overpass.resultText);
-      } catch {
-        ide.dataViewer.setOption("mode", "text");
-        ide.dataViewer.setValue(overpass.resultText);
-      }
+      ide.dataViewer.setLanguage(overpass.resultType);
+      ide.dataViewer.setValue(overpass.resultText);
       const tableEl = document.getElementById("table");
       if (tableEl.innerHTML === "" && overpass.resultText) {
         updateTableFromRawData(overpass.resultText, tableEl);
@@ -1362,11 +1223,10 @@ class IDE {
     this.setQuery(autorepair.getQuery());
   }
   highlightError(line: number): void {
-    this.codeEditor.addLineClass(line - 1, "background", "errorline");
+    this.codeEditor.markErrorLine(line);
   }
   resetErrors(): void {
-    for (let i = 0; i < this.codeEditor.lineCount(); i++)
-      this.codeEditor.removeLineClass(i, "background", "errorline");
+    this.codeEditor.clearErrorLines();
   }
 
   switchTab(tab: "Data" | "Map" | "Table"): void {
