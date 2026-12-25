@@ -5,16 +5,19 @@ import {yieldToBrowser} from "./misc";
 
 interface Options extends L.LayerOptions {
   /** The GeoJSON layer class to render the result with. */
-  baseLayerClass: typeof L.GeoJSON;
+  baseLayerClass: new (
+    geojson: GeoJSON.GeoJSON | null,
+    options: L.GeoJSONOptions
+  ) => L.GeoJSON;
   baseLayerOptions: L.GeoJSONOptions;
   /** Invoked once the result has been converted to GeoJSON. */
   afterParse?: () => void;
 }
 
-class OSM4Leaflet extends L.Layer {
+class OSM4Leaflet extends L.Layer<Options> {
   private _resultData: GeoJSON.FeatureCollection;
   private _baseLayer: L.GeoJSON;
-  options: Options = {
+  static defaultOptions = {
     baseLayerClass: L.GeoJSON,
     baseLayerOptions: {}
   };

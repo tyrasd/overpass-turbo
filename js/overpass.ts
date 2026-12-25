@@ -22,12 +22,7 @@ interface FeatureStyle extends L.PathOptions {
 declare module "leaflet" {
   interface Popup {
     /** the layer this popup was opened for */
-    layer?: Layer;
-  }
-  interface Tooltip {
-    /** internal; overridden below to apply a MapCSS text style to the tooltip */
-    _initLayout(): void;
-    _container: HTMLElement;
+    layer?: L.Layer;
   }
 }
 
@@ -664,7 +659,8 @@ class Overpass {
                     (text && (text = feature.properties.tags[text]))
                   ) {
                     const tooltip = new L.Tooltip({
-                      direction: stl.text_position as L.Direction,
+                      direction:
+                        stl.text_position as L.TooltipOptions["direction"],
                       className: "text-tooltip",
                       permanent: true
                     });
@@ -680,16 +676,20 @@ class Overpass {
                   }
                   layer.on("click", function (e) {
                     const popup = featurePopupContent(feature);
-                    let latlng;
+                    const target = e.target as L.Layer & {
+                      getLatLng?(): L.LatLng;
+                      placeholder?: L.CircleMarker;
+                    };
+                    let latlng: L.LatLng;
                     // node-ish features (circles, markers, icons, placeholders)
-                    if (typeof e.target.getLatLng == "function")
-                      latlng = e.target.getLatLng();
+                    if (typeof target.getLatLng == "function")
+                      latlng = target.getLatLng();
                     // if there is a placeholder on a line, polygon or multipolygon
                     // then get the center instead of the position of the click
-                    else if (e.target.placeholder)
-                      latlng = e.target.placeholder._latlng;
+                    else if (target.placeholder)
+                      latlng = target.placeholder.getLatLng();
                     else latlng = e.latlng; // all other (lines, polygons, multipolygons)
-                    const p = L.popup({maxHeight: 600}, this)
+                    const p = new L.Popup({maxHeight: 600}, layer)
                       .setLatLng(latlng)
                       .setContent(popup);
                     p.layer = layer;

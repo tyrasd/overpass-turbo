@@ -1,4 +1,4 @@
-import L from "leaflet";
+import * as L from "leaflet";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 
 import ide from "../js/ide";
@@ -16,10 +16,10 @@ describe("ide.query", () => {
         }
       },
       getBounds() {
-        return L.latLngBounds([1, 2], [3, 4]);
+        return new L.LatLngBounds([1, 2], [3, 4]);
       },
       getCenter() {
-        return L.latLng([5, 6]);
+        return new L.LatLng([5, 6]);
       }
     } as typeof ide.map;
   });

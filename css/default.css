@@ -570,8 +570,7 @@ kbd {
    they are. */
 .leaflet-bar a,
 .leaflet-bar a:hover,
-.leaflet-touch .leaflet-control-layers,
-.leaflet-touch .leaflet-bar {
+.leaflet-bar {
   background-color: var(--bulma-scheme-main);
   color: var(--bulma-text-strong);
   border-bottom-color: var(--bulma-border);
