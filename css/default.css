@@ -107,14 +107,6 @@ body {
   display: none;
 }
 
-.CodeMirror {
-  height: 100%;
-  line-height: 1.2em;
-}
-#editor .CodeMirror-scroll {
-  height: 100%;
-  overflow-x: auto;
-}
 #editor textarea {
   padding: 0;
   border: 0;
@@ -124,10 +116,6 @@ body {
 }
 .monospace {
   font-family: monospace;
-}
-#data .CodeMirror-scroll {
-  height: 100%;
-  overflow-x: auto;
 }
 #table {
   width: 100%;
@@ -272,18 +260,6 @@ body {
    dark header row. */
 :root[data-theme="dark"] #table button.gridjs-sort {
   filter: invert(1);
-}
-.CodeMirror-linenumber {
-  color: var(--bulma-text-weak);
-}
-/* let the CodeMirror themes blend into the surrounding panels */
-.CodeMirror.cm-s-default,
-.CodeMirror.cm-s-nord,
-.cm-s-nord .CodeMirror-gutters {
-  background-color: var(--bulma-scheme-main);
-}
-.CodeMirror-lines {
-  padding: 20px 12px 12px;
 }
 
 /* Links */
