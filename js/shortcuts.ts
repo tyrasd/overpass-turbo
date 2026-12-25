@@ -1,6 +1,6 @@
 // shortcuts module
 // see http://wiki.openstreetmap.org/wiki/Overpass_turbo/Extended_Overpass_Queries
-import clamp from "lodash/clamp";
+import {clamp} from "es-toolkit";
 
 import type {GeocodingResult} from "./geocoding";
 import ide from "./ide";

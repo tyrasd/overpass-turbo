@@ -2,11 +2,11 @@ import {Canvg} from "canvg";
 import CodeMirror from "codemirror";
 import {default as colorbrewer} from "colorbrewer";
 import colormap from "colormap";
+// global ide object
+import {debounce} from "es-toolkit";
 import html2canvas from "html2canvas";
 import $ from "jquery";
 import * as L from "leaflet";
-// global ide object
-import debounce from "lodash/debounce";
 import togpx from "togpx";
 import tokml from "tokml";
 
@@ -519,7 +519,7 @@ class IDE {
           }
         },
         100,
-        {leading: true, trailing: true}
+        {edges: ["leading", "trailing"]}
       );
       ide.codeEditor = CodeMirror.fromTextArea($("#editor textarea")[0], {
         lineNumbers: true,
