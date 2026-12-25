@@ -5,7 +5,6 @@ import * as L from "leaflet";
 import configs from "./configs";
 import L_GeoJsonNoVanish, {type RenderMode} from "./GeoJsonNoVanish";
 import {HttpError, request} from "./httpRequest";
-import ide from "./ide";
 import {RuleSet, TextStyle} from "./jsmapcss";
 import {htmlentities, yieldToBrowser} from "./misc";
 import L_OSM4Leaflet from "./OSM4Leaflet";
@@ -125,11 +124,11 @@ class Overpass {
     }
     overpass.fire(
       "onProgress",
-      `calling ${ide.getQueryLang() === "SQL" ? "SQL Server" : "Overpass API interpreter"}`,
+      `calling ${query_lang === "SQL" ? "SQL Server" : "Overpass API interpreter"}`,
       (callback) => {
         // kill the query on abort
         overpass.ajax_request.abort();
-        if (ide.getQueryLang() === "SQL") return callback();
+        if (query_lang === "SQL") return callback();
         // try to abort Overpass API queries via kill_my_queries
         request(`${server}kill_my_queries`).then(
           () => callback(),
