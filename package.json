@@ -33,7 +33,7 @@
     "lodash": "^4.18.1",
     "osm-auth": "^3.2.0",
     "osmtogeojson": "3.0.0-beta.5",
-    "papaparse": "^5.7.1",
+    "papaparse": "^5.7.2",
     "rgbcolor": "^1.0.1",
     "stackblur": "^1.0.0",
     "tag2link": "^2026.10.21",
