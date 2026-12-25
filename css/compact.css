@@ -85,7 +85,7 @@
   .leaflet-control-buttons a.leaflet-control-buttons-fullscreen {
     display: none;
   }
-  .leaflet-container .leaflet-control-search {
+  .leaflet-container .leaflet-geosearch-bar {
     width: 20rem;
   }
 }

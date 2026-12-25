@@ -35,6 +35,7 @@
     "jquery": "4.1.0",
     "jquery-ui": "1.14.2",
     "leaflet": "2.0.0-beta.6",
+    "leaflet-geosearch": "^5.5.0",
     "osm-auth": "^4.0.0",
     "osmtogeojson": "3.0.0-beta.5",
     "papaparse": "^5.7.2",

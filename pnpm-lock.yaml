@@ -254,6 +254,9 @@ importers:
       leaflet:
         specifier: 2.0.0-beta.6
         version: 2.0.0-beta.6
+      leaflet-geosearch:
+        specifier: ^5.5.0
+        version: 5.5.0
       osm-auth:
         specifier: ^4.0.0
         version: 4.0.0
@@ -348,6 +351,9 @@ packages:
   '@fortawesome/fontawesome-free@7.3.1':
     resolution: {integrity: sha512-wmglKKPDIkgV3aWlZzWECCPoGIkYCulzBwxG9+w7rc5BGapZ6cPMpoPOT8k36J0Ni7PPX6c/rsoMWfS4d1MUMg==}
     engines: {node: '>=6'}
+
+  '@googlemaps/js-api-loader@2.1.3':
+    resolution: {integrity: sha512-1t6umwRufEGzIPjHPjPeuuY1dCal0zU2bZeomkf4OA0MprFdlKCnXY3zeFkzDaCvKjwbFubeapm61P5+EbrAoA==}
 
   '@jridgewell/resolve-uri@3.1.3':
     resolution: {integrity: sha512-lhTtjtoEArWBjismtfS761S9Hlyn+nIZqOZVYoZ1Xn82PMNMVnk+jj/NhC4fAXGTs7ydONcJiR5vyQBTMDu27g==}
@@ -738,6 +744,9 @@ packages:
 
   '@types/geojson@7946.0.16':
     resolution: {integrity: sha512-6C8nqWur3j98U6+lXDfTUWIfgvZU+EumvpHKcYjujKH7woYyLj2sUmff0tRhrqM7BohUw7Pz3ZB1jj2gW9Fvmg==}
+
+  '@types/google.maps@3.67.1':
+    resolution: {integrity: sha512-QdE8NLNQqtcviVa9THwgLVMU1prlZtYWYcOFQzhsjRBTQgTbcvLT2mgPsa7SeLsQJToMb83pvAiEEH01AZlHWw==}
 
   '@types/jquery@4.0.1':
     resolution: {integrity: sha512-9a59A/tycXgYuPABcp6/3spSShn0NT2UOM4EfHvMumjYi4lJWTsK5SZWjhx3yRm9IHGCeWXdV2YfNsrWrft/CA==}
@@ -1402,6 +1411,9 @@ packages:
 
   jxon@2.0.0-beta.5:
     resolution: {integrity: sha512-Ot7muZ0v2cmgQ1k+e6bpNcz6E3q2zHssvzYubbKTk5nIEvBLqJfiS6/uivU2ujqKZQlORcjKqcyx6D9X6BEAkQ==}
+
+  leaflet-geosearch@5.5.0:
+    resolution: {integrity: sha512-tk8aKbqSLwDFh9PJD4lHnwCGwV1jx7+bnI0VdEff8yhrsG2UBfIy6xPOMmV01dZXzUhUof8Hue+bm84nXF9U2g==}
 
   leaflet@2.0.0-beta.6:
     resolution: {integrity: sha512-i1Dw+K4bgPFSTjSadnKdsSfosO4T+tw3MxNzHHR4eJb6+ihWp35iyYCeGG+axFRDZGwmAg8l5DPrNmxhbt+D3w==}
@@ -2075,6 +2087,11 @@ snapshots:
 
   '@fortawesome/fontawesome-free@7.3.1': {}
 
+  '@googlemaps/js-api-loader@2.1.3':
+    dependencies:
+      '@types/google.maps': 3.67.1
+    optional: true
+
   '@jridgewell/resolve-uri@3.1.3': {}
 
   '@jridgewell/sourcemap-codec@1.6.0': {}
@@ -2294,6 +2311,8 @@ snapshots:
   '@types/estree@1.0.11': {}
 
   '@types/geojson@7946.0.16': {}
+
+  '@types/google.maps@3.67.1': {}
 
   '@types/jquery@4.0.1': {}
 
@@ -2993,6 +3012,13 @@ snapshots:
   jxon@2.0.0-beta.5:
     dependencies:
       xmldom: 0.1.31
+
+  leaflet-geosearch@5.5.0:
+    dependencies:
+      '@types/google.maps': 3.67.1
+    optionalDependencies:
+      '@googlemaps/js-api-loader': 2.1.3
+      leaflet: 2.0.0-beta.6
 
   leaflet@2.0.0-beta.6:
     dependencies:

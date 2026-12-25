@@ -6,6 +6,7 @@ import {debounce} from "es-toolkit";
 import html2canvas from "html2canvas";
 import $ from "jquery";
 import * as L from "leaflet";
+import {SearchControl} from "leaflet-geosearch";
 import togpx from "togpx";
 import tokml from "tokml";
 
@@ -30,7 +31,7 @@ import i18n from "./i18n";
 import * as josm from "./josmRemoteControl";
 import LocationFilter from "./leaflet.locationfilter";
 import {Base64, htmlentities, lzw_encode, lzw_decode} from "./misc";
-import * as osmnames from "./osmnames";
+import OsmNamesProvider from "./osmnames";
 import overpass, {type QueryLang} from "./overpass";
 import {fetchInstances, type OverpassInstance} from "./overpass-servers";
 import Query from "./query";
@@ -651,77 +652,30 @@ class IDE {
         at: "right center"
       }
     });
-    // leaflet extension: search box
-    class SearchBox extends L.Control {
-      static defaultOptions = {position: "topright" as const};
-
-      onAdd() {
-        const container = L.DomUtil.create(
-          "div",
-          "leaflet-control-search control has-icons-left"
-        );
-        container.style.position = "absolute";
-        container.style.right = "0";
-        const inp = L.DomUtil.create("input", "input is-rounded", container);
-        $('<span class="icon is-left"><span class="fas fa-search"/></span>')
-          .click(function () {
-            $(this).prev().autocomplete("search");
-          })
-          .insertAfter(inp);
-        inp.id = "search";
-        inp.type = "search";
-        // hack against focus stealing leaflet :/
-        inp.onclick = () => inp.focus();
-        // prevent propagation of doubleclicks to map container
-        container.ondblclick = function (e: MouseEvent) {
-          e.stopPropagation();
-        };
-        // autocomplete functionality
-        $(inp).autocomplete({
-          async source(request, response) {
-            try {
-              const results = await osmnames.get(request.term);
-              response(
-                results.slice(0, 10).map((result) => ({
-                  label: result.name,
-                  value: result.name,
-                  result
-                }))
-              );
-            } catch (error) {
-              // todo: better error handling
-              console.error(error);
-              response([]);
-            }
-          },
-          minLength: 2,
-          autoFocus: true,
-          select(event, ui) {
-            const {lat, lon, bounds} = ui.item.result;
-            if (bounds)
-              ide.map.fitBounds(
-                new L.LatLngBounds([
-                  [bounds[0], bounds[1]],
-                  [bounds[2], bounds[3]]
-                ]),
-                {maxZoom: 18}
-              );
-            else ide.map.panTo(new L.LatLng(lat, lon));
-            this.value = "";
-            return false;
-          },
-          open() {
-            $(this).removeClass("ui-corner-all").addClass("ui-corner-top");
-          },
-          close() {
-            $(this).addClass("ui-corner-all").removeClass("ui-corner-top");
-          }
-        });
-        $(inp).autocomplete("option", "delay", 20);
-        return container;
-      }
-    }
-    ide.map.addControl(new SearchBox());
+    // search box
+    const searchBox = new SearchControl({
+      provider: new OsmNamesProvider(),
+      style: "bar",
+      showMarker: false,
+      autoClose: true,
+      minQueryLength: 2,
+      maxSuggestions: 10,
+      cacheSize: 100
+    });
+    ide.map.addControl(searchBox);
+    const searchInput = searchBox.searchElement.input;
+    searchInput.classList.add("t");
+    searchInput.setAttribute(
+      "data-t",
+      "[placeholder]ffs.placeholder;[aria-label]ffs.placeholder"
+    );
+    i18n.translate_ui(searchInput);
+    // close the suggestions when continuing with the map
+    ide.map.on("click", () => searchBox.clearResults(null));
+    // todo: better error handling
+    ide.map.on("geosearch/error", ({error}) =>
+      console.error("osmnames request failed", error)
+    );
     // add cross hairs to map
     $('<span class="fas fa-plus" />')
       .addClass("crosshairs")
@@ -2222,7 +2176,7 @@ class IDE {
     // hide map controlls in this step :/
     // todo: also hide popups?
     this.waiter.addInfo("prepare map");
-    $("#map .leaflet-control-container .leaflet-top").hide();
+    $("#map .leaflet-top, #map .leaflet-geosearch-bar").hide();
     $("#data_stats").hide();
     if (settings.export_image_attribution)
       this.map.addControl(this.attribControl);
@@ -2240,7 +2194,7 @@ class IDE {
       this.map.removeControl(this.attribControl);
     if (!settings.export_image_scale) this.map.addControl(this.scaleControl);
     if (settings.show_data_stats) $("#data_stats").show();
-    $("#map .leaflet-control-container .leaflet-top").show();
+    $("#map .leaflet-top, #map .leaflet-geosearch-bar").show();
     this.waiter.addInfo("rendering map data");
     // 2. render overlay data onto canvas
     canvas.id = "render_canvas";

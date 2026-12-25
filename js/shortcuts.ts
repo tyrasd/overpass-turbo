@@ -2,7 +2,6 @@
 // see http://wiki.openstreetmap.org/wiki/Overpass_turbo/Extended_Overpass_Queries
 import {clamp} from "es-toolkit";
 
-import type {GeocodingResult} from "./geocoding";
 import ide from "./ide";
 import * as nominatim from "./nominatim";
 import type {QueryLang} from "./overpass";
@@ -103,46 +102,48 @@ async function relativeTime(instr: string): Promise<string> {
 // geocoded values (object/area ids, coords, bbox)
 async function geocodeId(instr: string): Promise<string> {
   const lang = ide.getQueryLang();
-  function filter(n: GeocodingResult) {
-    return n.osm_type && n.osm_id;
+  function filter({raw}: nominatim.NominatimResult) {
+    return raw.osm_type && raw.osm_id;
   }
-  let res: GeocodingResult;
+  let res: nominatim.NominatimResult;
   try {
     res = await nominatim.getBest(instr, filter);
   } catch (error) {
     ide.onNominatimError(instr, "Id");
     throw error;
   }
-  if (lang == "OverpassQL") return `${res.osm_type}(${res.osm_id})`;
-  if (lang == "xml") return `type="${res.osm_type}" ref="${res.osm_id}"`;
+  if (lang == "OverpassQL") return `${res.raw.osm_type}(${res.raw.osm_id})`;
+  if (lang == "xml")
+    return `type="${res.raw.osm_type}" ref="${res.raw.osm_id}"`;
   // todo: there is no SQL representation for this shortcut
   return String(res);
 }
 async function geocodeArea(instr: string): Promise<string> {
   const lang = ide.getQueryLang();
-  function filter(n: GeocodingResult) {
-    return n.osm_type && n.osm_id && n.osm_type !== "node";
+  function filter({raw}: nominatim.NominatimResult) {
+    return raw.osm_type && raw.osm_id && raw.osm_type !== "node";
   }
-  let res: GeocodingResult;
+  let res: nominatim.NominatimResult;
   try {
     res = await nominatim.getBest(instr, filter);
   } catch (error) {
     ide.onNominatimError(instr, "Area");
     throw error;
   }
-  let area_ref: number | string = 1 * res.osm_id;
-  if (res.osm_type == "way") area_ref += 2400000000;
-  if (res.osm_type == "relation") area_ref += 3600000000;
+  let area_ref: number | string = 1 * res.raw.osm_id;
+  if (res.raw.osm_type == "way") area_ref += 2400000000;
+  if (res.raw.osm_type == "relation") area_ref += 3600000000;
   if (lang == "OverpassQL") {
     // Do not +2400000000 for ways since version 0.7.57,
     // for backward compatibility query both IDs, see
     // https://github.com/tyrasd/overpass-turbo/issues/537
-    if (res.osm_type === "way") area_ref = `${area_ref},${res.osm_id}`;
+    if (res.raw.osm_type === "way") area_ref = `${area_ref},${res.raw.osm_id}`;
     return `area(id:${area_ref})`;
   }
   if (lang == "xml") {
     // https://github.com/tyrasd/overpass-turbo/issues/537
-    if (res.osm_type === "way") area_ref = `${area_ref}" ref_1="${res.osm_id}`;
+    if (res.raw.osm_type === "way")
+      area_ref = `${area_ref}" ref_1="${res.raw.osm_id}`;
     return `type="area" ref="${area_ref}"`;
   }
   // todo: there is no SQL representation for this shortcut
@@ -150,17 +151,18 @@ async function geocodeArea(instr: string): Promise<string> {
 }
 async function geocodeBbox(instr: string): Promise<string> {
   const lang = ide.getQueryLang();
-  let res: GeocodingResult;
+  let res: nominatim.NominatimResult;
   try {
     res = await nominatim.getBest(instr);
   } catch (error) {
     ide.onNominatimError(instr, "Bbox");
     throw error;
   }
-  const lat1 = coord(res.bounds[0], 90);
-  const lng1 = coord(res.bounds[1], 180);
-  const lat2 = coord(res.bounds[2], 90);
-  const lng2 = coord(res.bounds[3], 180);
+  const [[south, west], [north, east]] = res.bounds;
+  const lat1 = coord(south, 90);
+  const lng1 = coord(west, 180);
+  const lat2 = coord(north, 90);
+  const lng2 = coord(east, 180);
   if (lang == "OverpassQL") return `${lat1},${lng1},${lat2},${lng2}`;
   if (lang == "xml") return `s="${lat1}" w="${lng1}" n="${lat2}" e="${lng2}"`;
   // todo: there is no SQL representation for this shortcut
@@ -168,15 +170,15 @@ async function geocodeBbox(instr: string): Promise<string> {
 }
 async function geocodeCoords(instr: string): Promise<string> {
   const lang = ide.getQueryLang();
-  let res: GeocodingResult;
+  let res: nominatim.NominatimResult;
   try {
     res = await nominatim.getBest(instr);
   } catch (error) {
     ide.onNominatimError(instr, "Coords");
     throw error;
   }
-  if (lang == "OverpassQL") return `${res.lat},${res.lon}`;
-  if (lang == "xml") return `lat="${res.lat}" lon="${res.lon}"`;
+  if (lang == "OverpassQL") return `${res.y},${res.x}`;
+  if (lang == "xml") return `lat="${res.y}" lon="${res.x}"`;
   // todo: there is no SQL representation for this shortcut
   return String(res);
 }

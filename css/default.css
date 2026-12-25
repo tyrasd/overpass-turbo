@@ -324,14 +324,23 @@ input[type="checkbox"] {
   opacity: 0.5;
   cursor: default;
 }
-.leaflet-container .leaflet-control-search {
-  opacity: 0.8;
-  margin-left: 6px;
+.leaflet-container .leaflet-geosearch-bar {
+  --geosearch-background: var(--bulma-scheme-main);
+  --geosearch-text: var(--bulma-text);
+  --geosearch-strong: var(--bulma-text-strong);
+  --geosearch-border: var(--bulma-border);
+  --geosearch-hover: var(--bulma-background);
+  --geosearch-button-hover: var(--bulma-background);
+  color-scheme: inherit;
+  position: absolute;
+  top: 0;
+  right: 10px;
   width: 32rem;
+  max-width: calc(100% - 60px);
+  opacity: 0.8;
 }
-.leaflet-container .leaflet-control-search .input {
-  box-shadow: 0 1px 5px rgba(0, 0, 0, 0.65);
-  border-radius: 4px;
+.leaflet-container .leaflet-geosearch-bar:focus-within {
+  opacity: 1;
 }
 .leaflet-container .leaflet-control-zoom a,
 .leaflet-container .leaflet-control-buttons a {

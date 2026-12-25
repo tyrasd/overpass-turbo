@@ -7,6 +7,7 @@ import "html2canvas";
 
 // include the CSS files
 import "leaflet/dist/leaflet.css";
+import "leaflet-geosearch/dist/geosearch.css";
 import "jquery-ui/dist/themes/base/jquery-ui.css";
 import "@fortawesome/fontawesome-free/css/all.css";
 import "bulma/css/bulma.css";
