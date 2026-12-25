@@ -41,7 +41,7 @@
     "tokml": "^0.4.0"
   },
   "devDependencies": {
-    "@rollup/plugin-inject": "^5.0.5",
+    "@rollup/plugin-inject": "^5.1.0",
     "@types/colormap": "^2.3.4",
     "@types/jquery": "^4.0.1",
     "@types/leaflet": "^1.9.23",
