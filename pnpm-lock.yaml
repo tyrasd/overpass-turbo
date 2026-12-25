@@ -111,9 +111,9 @@ importers:
       peggy:
         specifier: ^5.1.1
         version: 5.1.1
-      typescript:
-        specifier: ^7.1.2
-        version: 7.1.2
+      tsrs:
+        specifier: ^7.1.0
+        version: 7.1.0
       vite:
         specifier: 'catalog:'
         version: '@voidzero-dev/vite-plus-core@8.4.5000(@types/node@26.6.12)(typescript@7.1.2)(yaml@2.4.5)'
@@ -3498,6 +3498,7 @@ snapshots:
       '@typescript/typescript-sunos-x64': 7.1.2
       '@typescript/typescript-win32-arm64': 7.1.2
       '@typescript/typescript-win32-x64': 7.1.2
+    optional: true
 
   uglify-js@1.1.1: {}
 
