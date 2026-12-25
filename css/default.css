@@ -292,7 +292,7 @@ a {
 }
 a.external::after {
   content: "\F35D";
-  font-family: "Font Awesome 5 Free";
+  font-family: "Font Awesome 7 Free";
   font-weight: 900;
   color: var(--bulma-text);
   margin-left: 0.4em;
