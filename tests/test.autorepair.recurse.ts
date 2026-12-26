@@ -61,6 +61,26 @@ describe("ide.autorepair.recurse", () => {
         // example with the term "...out..." in string parameters
         inp: 'way({{bbox}})[junction=roundabout][name!="out"];out;',
         outp: 'way({{bbox}})[junction=roundabout][name!="out"];/*added by auto repair*/(._;>;);/*end of auto repair*/out;'
+      },
+      {
+        // set names containing "out"
+        inp: "rel[route=bus]({{bbox}})->.routes;\nway(r.routes);\nout;",
+        outp: "rel[route=bus]({{bbox}})->.routes;\nway(r.routes);\n/*added by auto repair*/\n(._;>;);\n/*end of auto repair*/\nout;"
+      },
+      {
+        // shortcut containing "out"
+        inp: "{{geocodeArea:South Africa}}->.searchArea;\nway[highway=motorway](area.searchArea);\nout;",
+        outp: "{{geocodeArea:South Africa}}->.searchArea;\nway[highway=motorway](area.searchArea);\n/*added by auto repair*/\n(._;>;);\n/*end of auto repair*/\nout;"
+      },
+      {
+        // output statement in a loop over a named set
+        inp: "foreach.a(\n  out;\n);",
+        outp: "foreach.a(\n  /*added by auto repair*/\n  (._;>;);\n  /*end of auto repair*/\n  out;\n);"
+      },
+      {
+        // strings which look like a comment, or like a replacement pattern
+        inp: "way[website~'^https://example.com/$']({{bbox}});out;",
+        outp: "way[website~'^https://example.com/$']({{bbox}});/*added by auto repair*/(._;>;);/*end of auto repair*/out;"
       }
     ];
     vi.spyOn(ide, "getQueryLang").mockImplementation(() => "OverpassQL");

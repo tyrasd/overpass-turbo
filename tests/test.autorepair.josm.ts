@@ -1,5 +1,6 @@
 import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 
+import Autorepair from "../js/autorepair";
 import ide from "../js/ide";
 
 describe("ide.autorepair.josm", () => {
@@ -262,5 +263,36 @@ describe("ide.autorepair.josm", () => {
       ide.repairQuery("xml+metadata");
       expect(setQuery).toHaveBeenCalledWith(example.outp);
     }
+  });
+
+  // recognize queries which need no repair
+  it("check if a query is editor compatible (OverpassQL query)", () => {
+    const compatible = [
+      "[out:xml];out meta;",
+      ".foo out meta qt;",
+      // "out" as a part of tags, set names, strings, shortcuts and comments
+      'rel[route=train]({{bbox}})[ref~"RB.*(61|72)"];out meta;',
+      "rel[type=site]({{bbox}})->.routes;way(r.routes);out meta;",
+      'way["junction"="roundabout"]({{bbox}})->.all;.all out meta;',
+      "{{geocodeArea:South Carolina}}->.a;way(area.a);out meta;",
+      "/* out; */out meta;//out;"
+    ];
+    for (const query of compatible)
+      expect(Autorepair.isEditorCompatible(query, "OverpassQL"), query).toBe(
+        true
+      );
+    const incompatible = [
+      "out;",
+      "[out:json];out meta;",
+      '[out:csv("name")];out meta;',
+      "out body;",
+      "out meta geom;",
+      ".meta out;",
+      "way({{bbox}})->.routes;.routes out;"
+    ];
+    for (const query of incompatible)
+      expect(Autorepair.isEditorCompatible(query, "OverpassQL"), query).toBe(
+        false
+      );
   });
 });
