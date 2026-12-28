@@ -5,6 +5,13 @@ catalog:
   vite-plus: 1.12.0
 overrides:
   vite@*: "catalog:"
+  # only used by the command line tools of these packages, or by their tests
+  osmtogeojson>@xmldom/xmldom: "-"
+  osmtogeojson>htmlparser2: "-"
+  strxml>tap: "-"
+  tokml>minimist: "-"
+  # xmldom is unmaintained, @xmldom/xmldom is its successor
+  xmldom: npm:@xmldom/xmldom@^0.8.15
 peerDependencyRules:
   allowAny:
     - vite
