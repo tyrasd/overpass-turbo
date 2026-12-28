@@ -1032,13 +1032,15 @@ class IDE {
       if (el) {
         el.querySelectorAll<HTMLElement>("a.edit-link").forEach((a) => {
           a.addEventListener("click", async (e) => {
-            ide.map.closePopup(p);
             const {objects} = a.dataset; // set for JOSM only
             if (objects) {
               e.preventDefault();
               if (!(await editInJosm(objects))) return;
             }
-            if (settings.hide_on_edit && p.layer) overpass.hideLayer(p.layer);
+            if (settings.hide_on_edit && p.layer) {
+              ide.map.closePopup(p);
+              overpass.hideLayer(p.layer);
+            }
           });
         });
       }
