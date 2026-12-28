@@ -109,7 +109,7 @@ function tagValue(k: string, v: string): string {
   const rule = _tag2link.find((i) => i.key === `Key:${k}`);
   // Rules which use the whole value as url would allow any protocol, such as
   // `javascript:`. The proper urls among those are handled above.
-  if (rule?.url && !rule.url.startsWith("$1"))
+  if (rule?.url && (!rule.url.startsWith("$1") || v.startsWith("//")))
     return link(
       rule.url.replace(/\$1/g, () => v),
       v

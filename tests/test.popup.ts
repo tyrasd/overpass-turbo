@@ -156,6 +156,9 @@ describe("featurePopupContent with untrusted data", () => {
   });
   it("does not link other protocols", () => {
     expect(links("website", "javascript:alert(1)")).toEqual([]);
+    expect(links("website", "//example.com")).toEqual([
+      ["//example.com", "//example.com"]
+    ]);
     expect(links("website", "https://a.org/?a=1&b=2")).toEqual([
       ["https://a.org/?a=1&b=2", "https://a.org/?a=1&b=2"]
     ]);
