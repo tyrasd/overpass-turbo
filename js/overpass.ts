@@ -133,7 +133,7 @@ class Overpass {
     overpass.fire(
       "onProgress",
       query_lang === "SQL"
-        ? "calling SQL Server"
+        ? i18n.t("waiter.calling_sql_server")
         : i18n.t("waiter.calling_api"),
       (callback) => {
         // kill the query on abort
