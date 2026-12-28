@@ -299,6 +299,8 @@
   "warning.incomplete.remote.expl.2": "<i>overpass turbo</i> can help you to correct the query by choosing \"repair query\" below.",
   "warning.share.long": "Warning: This share-link is quite long. It may not work under certain circumstances",
   "warning.share.very_long": "Warning: This share-link is very long. It is likely to fail under normal circumstances (browsers, webservers). Use with caution!",
+  "warning.server.title": "Unknown server",
+  "warning.server.expl": "This query wants to use the following server, which will receive the query, including the map view if it is used by the query, and your IP address. Only continue if you trust it.",
   "warning.huge_data.title": "Large amounts of data",
   "warning.huge_data.expl.1": "This query returned quite a lot of data (approx. {{amount_txt}}).",
   "warning.huge_data.expl.2": "Your browser may have a hard time trying to render this. Do you really want to continue?",

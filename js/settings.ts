@@ -16,6 +16,7 @@ class Settings {
   saves: object;
   server: string;
   customServers: string[];
+  trustedServers: string[];
   share_compression: string;
   share_include_pos: boolean;
   use_rich_editor: boolean;
@@ -163,7 +164,7 @@ const examples_initial_example = "Drinking Water";
 // global settings object
 const settings = new Settings(
   configs.settingNamespace || configs.appname,
-  41 // settings version number
+  42 // settings version number
 );
 
 export default settings;
@@ -188,6 +189,8 @@ settings.define_setting("saves", "Object", examples, 1);
 // api server
 settings.define_setting("server", "String", configs.defaultServer, 1);
 settings.define_setting("customServers", "Array", [], 35);
+// servers of queries the user agreed to use
+settings.define_setting("trustedServers", "Array", [], 42);
 // sharing options
 settings.define_setting("share_compression", "String", "auto", 1);
 settings.define_setting("share_include_pos", "Boolean", false, 1);

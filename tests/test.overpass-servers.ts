@@ -1,7 +1,11 @@
 import {beforeEach, describe, expect, it, vi} from "vite-plus/test";
 
 import {requestJson} from "../js/httpRequest";
-import {fetchInstances, parseInstances} from "../js/overpass-servers";
+import {
+  fetchInstances,
+  isKnownServer,
+  parseInstances
+} from "../js/overpass-servers";
 
 vi.mock("../js/httpRequest", () => ({requestJson: vi.fn()}));
 
@@ -187,5 +191,24 @@ describe("overpass-servers", () => {
 |https://overpass-api.de/api/
 |}`)
     ).toEqual([{url: "https://overpass-api.de/api/", scope: "global"}]);
+  });
+});
+
+describe("isKnownServer", () => {
+  const known = ["https://example.com/api/", "//example.org/", "invalid:"];
+  it("compares the host", () => {
+    expect(isKnownServer("https://example.com/other/", known)).toBe(true);
+    expect(isKnownServer("https://evil.example/api/", known)).toBe(false);
+    expect(isKnownServer("https://example.com@evil.example/", known)).toBe(
+      false
+    );
+  });
+  it("considers that the server is a prefix", () => {
+    expect(isKnownServer("https://example.com", known)).toBe(false);
+    expect(isKnownServer("https://example.com:80", known)).toBe(false);
+    // once agreed to, it must not be asked for again
+    expect(
+      isKnownServer("https://a.example:80", ["https://a.example:80"])
+    ).toBe(true);
   });
 });

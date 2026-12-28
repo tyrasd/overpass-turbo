@@ -52,6 +52,16 @@ export function isHttpUrl(url: string | undefined): boolean {
   }
 }
 
+/** Whether the server is one of the known ones, or on the same host. */
+export function isKnownServer(server: string, known: string[]): boolean {
+  if (known.includes(server)) return true;
+  // the server is a prefix, `https://example.com` thus isn't its actual host
+  const url = `${server}interpreter`;
+  if (!isHttpUrl(url)) return false;
+  const origin = (url: string) => new URL(url, location.href).origin;
+  return known.filter(isHttpUrl).some((k) => origin(k) === origin(url));
+}
+
 /** parses the instance tables out of the raw wikitext of the Overpass API page */
 export function parseInstances(wikitext: string): OverpassInstance[] {
   const instances = new Map<string, OverpassInstance>();

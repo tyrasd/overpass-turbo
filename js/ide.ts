@@ -37,6 +37,7 @@ import overpass, {type QueryLang} from "./overpass";
 import {
   fetchInstances,
   isHttpUrl,
+  isKnownServer,
   type OverpassInstance
 } from "./overpass-servers";
 import {editInJosm} from "./popup";
@@ -2776,6 +2777,20 @@ class IDE {
     this.waiter.addInfo(i18n.t("waiter.building_query"));
     // run the query via the overpass object
     const query = await this.getQuery();
+    const server = this.getServer();
+    if (
+      !isKnownServer(server, [
+        location.href,
+        settings.server,
+        ...configs.suggestedServers,
+        ...settings.customServers,
+        ...settings.trustedServers
+      ])
+    ) {
+      this.waiter.close();
+      this.confirmServer(server);
+      return;
+    }
     if (configs.push_history_url && typeof history.pushState == "function") {
       const url = this.compose_share_link(this.getRawQuery(), true);
       if (url.length > 2000) {
@@ -2788,7 +2803,6 @@ class IDE {
       }
     }
     const query_lang = this.getQueryLang();
-    const server = this.getServer();
 
     overpass.run_query(
       query,
@@ -2799,6 +2813,23 @@ class IDE {
       this.data_source ? this.data_source.options : undefined,
       this.mapcss
     );
+  }
+  /** asks before sending a query, e.g. of a shared link, to an unknown server */
+  private confirmServer(server: string): void {
+    const content = formatHTML`<p>${i18n.t(
+      "warning.server.expl"
+    )}</p><p><code>${server}</code></p>`;
+    showDialog(i18n.t("warning.server.title"), content, [
+      {name: i18n.t("dialog.abort")},
+      {
+        name: i18n.t("dialog.continue_anyway"),
+        callback: () => {
+          settings.trustedServers.push(server);
+          settings.save();
+          void this.update_map();
+        }
+      }
+    ]);
   }
   async rerender_map() {
     $("#data_stats").remove();
