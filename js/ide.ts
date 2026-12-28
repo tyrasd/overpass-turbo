@@ -1929,7 +1929,7 @@ class IDE {
           );
           $(".export-copy_to_clipboard-content", d).text("KML");
         } else {
-          $(".message", d).text(i18n.t("export.kml.no_data"));
+          $(".message", d).text(i18n.t("export.KML.no_data"));
         }
         return false;
       });
