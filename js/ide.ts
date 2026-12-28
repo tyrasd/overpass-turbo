@@ -26,7 +26,7 @@ import {
   ffs_repair_search,
   FfsRepairError
 } from "./ffs";
-import {htmlentities} from "./html";
+import {formatHTML, htmlentities} from "./html";
 import {requestJson, requestText} from "./httpRequest";
 import i18n from "./i18n";
 import * as josm from "./josmRemoteControl";
@@ -128,8 +128,8 @@ function make_combobox(
     $("<li>")
       .append(
         deletables && deletables.indexOf(item.value) !== -1
-          ? `<div title="shift-click to remove from list" style="font-style:italic;">${item.label}</div>`
-          : `<div>${item.label}</div>`
+          ? formatHTML`<div title="shift-click to remove from list" style="font-style:italic;">${item.label}</div>`
+          : formatHTML`<div>${item.label}</div>`
       )
       .on("click", function (event) {
         if (event.shiftKey && deletables.indexOf(item.value) !== -1) {
