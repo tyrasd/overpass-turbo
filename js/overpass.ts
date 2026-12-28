@@ -840,7 +840,7 @@ class Overpass {
                   empty_msg = "waiter.no_coordinates_returned";
                 else empty_msg = "waiter.no_visible_data";
               } else if (data_mode == "error") {
-                empty_msg = "waiter.an_error_occured";
+                empty_msg = "waiter.an_error_occurred";
               } else if (data_mode == "unknown") {
                 empty_msg = "waiter.unstructured_data_returned";
               } else {

@@ -319,7 +319,7 @@
   "waiter.only_areas_returned": "only areas returned",
   "waiter.no_coordinates_returned": "no coordinates returned",
   "waiter.no_visible_data": "no visible data",
-  "waiter.an_error_occured": "an error occured",
+  "waiter.an_error_occurred": "an error occurred",
   "waiter.unstructured_data_returned": "unstructured data returned",
   "waiter.received_empty_dataset": "received empty dataset",
   "waiter.printing_raw_data": "printing raw data",
