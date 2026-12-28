@@ -52,8 +52,9 @@ describe("sanitizeHTML", () => {
       )
     ).toBe("<h1>Error</h1>ab<a>c</a>");
   });
-  it("keeps links to web pages", () => {
-    const link = `<a href="https://a.org/?a=1&amp;b=2">a</a>`;
-    expect(sanitizeHTML(link)).toBe(link);
+  it("opens links to web pages in a new tab", () => {
+    expect(sanitizeHTML(`<a href="https://a.org/?a=1&amp;b=2">a</a>`)).toBe(
+      `<a href="https://a.org/?a=1&amp;b=2" target="_blank">a</a>`
+    );
   });
 });

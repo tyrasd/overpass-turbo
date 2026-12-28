@@ -101,7 +101,7 @@ function sanitizeChildren(parent: Node): string {
     const href = tag === "a" ? node.getAttribute("href") : null;
     const attributes = {
       style: color ? `color: ${color}` : null,
-      href: /^(https?:)?\/\//i.test(href ?? "") ? href : null
+      ...(/^(https?:)?\/\//i.test(href ?? "") && {href, target: "_blank"})
     };
     const start = formatHTML`<${raw(tag)}${attributes}>`;
     return tag === "br" || tag === "hr"
