@@ -86,7 +86,7 @@ export default async function urlParameters(
       for (const param of params) {
         let value = args.get(param);
         if (typeof value !== "string") value = "???";
-        q = q.replace(`{{${param}}}`, quotes(value));
+        q = q.replace(`{{${param}}}`, () => quotes(value));
       }
       args.append("w", q); // let the wizard do the work
       wizard_comment = template.comment;

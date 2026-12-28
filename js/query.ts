@@ -20,6 +20,8 @@ export default class parser {
       query = query.replace(constant, "");
     }
     Object.assign(shortcuts, constants);
+    // (replacements are functions, as `$&` and the like have a special meaning
+    // in strings: `{{a=$&}}{{a}}` would be replaced by itself endlessly)
     // 2. replace overpass turbo this.statements, user-constants and shortcuts
     this.statements = {};
     if (_found_statements) this.statements = _found_statements;
@@ -42,7 +44,7 @@ export default class parser {
           shortcuts[`__statement__${s_name}__${seed}`] = res;
           query = query.replace(
             s[0],
-            `{{__statement__${s_name}__${seed}:${s_instr}}}`
+            () => `{{__statement__${s_name}__${seed}:${s_instr}}}`
           );
           // recursively call the parser with updated shortcuts
           return this.parse(query, shortcuts, this.statements);
@@ -50,7 +52,7 @@ export default class parser {
       }
       // remove statement, but preserve number of newlines
       const lc = s_instr.split(/\r?\n|\r/).length;
-      query = query.replace(s[0], s_replace + Array(lc).join("\n"));
+      query = query.replace(s[0], () => s_replace + Array(lc).join("\n"));
     }
     // 3. remove remaining (e.g. unknown) mustache templates:
     let m;

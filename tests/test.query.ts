@@ -49,6 +49,11 @@ describe("ide.query", () => {
         // multiple expansion
         inp: "{{parameter=foo}};{{parameter}}{{parameter}}",
         outp: ";foofoo"
+      },
+      {
+        // replacement patterns are no special characters
+        inp: "{{parameter=$&$'$$}};{{parameter}}",
+        outp: ";$&$'$$"
       }
     ];
     for (const example of examples) {
