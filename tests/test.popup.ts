@@ -106,3 +106,66 @@ describe("featurePopupContent in another language", () => {
     expect(headings).toEqual(Object.values(i18n.td));
   });
 });
+
+describe("featurePopupContent with untrusted data", () => {
+  function render(properties: object, coordinates: any = [0, 0]) {
+    const div = document.createElement("div");
+    div.innerHTML = featurePopupContent({
+      type: "Feature",
+      properties,
+      geometry: {type: "Point", coordinates}
+    });
+    return div;
+  }
+  /** the links of a single tag, as [href, text] */
+  function links(key: string, value: string) {
+    const div = render({type: "node", id: 1, tags: {[key]: value}});
+    const item = div.querySelector("li");
+    expect(item.textContent).toBe(`${key} = ${value}`);
+    return [...item.querySelectorAll("a")].map((a) => [
+      a.getAttribute("href"),
+      a.textContent
+    ]);
+  }
+  const evil = `"'><img src=x onerror=alert(1)>`;
+
+  it("escapes all values", () => {
+    for (const type of ["node", "way", "relation", evil]) {
+      const div = render(
+        {
+          type,
+          id: evil,
+          tags: {[evil]: evil, wikipedia: `en:${evil}`, wikidata: `Q1${evil}`},
+          relations: [
+            {rel: evil, role: evil, reltags: {type: evil, name: evil}}
+          ],
+          meta: {[evil]: evil, user: evil, changeset: evil}
+        },
+        [evil, evil]
+      );
+      expect(div.querySelector("img")).toBeNull();
+      expect(div.innerHTML).toContain("&lt;img");
+    }
+  });
+  it("links repeated urls", () => {
+    const url = "http://a.org/onclick=alert(1)//x";
+    expect(links("note", `${url} ${url}`)).toEqual([
+      [url, url],
+      [url, url]
+    ]);
+  });
+  it("does not link other protocols", () => {
+    expect(links("website", "javascript:alert(1)")).toEqual([]);
+    expect(links("website", "https://a.org/?a=1&b=2")).toEqual([
+      ["https://a.org/?a=1&b=2", "https://a.org/?a=1&b=2"]
+    ]);
+  });
+  it("links urls in wikipedia tags", () => {
+    const url = "https://de.wikipedia.org/wiki/Wien";
+    expect(links("wikipedia:de", url)).toEqual([[url, url]]);
+    expect(links("wikipedia:de", "Wien#Bau stil")).toEqual([
+      ["//de.wikipedia.org/wiki/Wien#Bau_stil", "Wien#Bau stil"]
+    ]);
+    expect(links("wikipedia:evil.org/", "Wien")).toEqual([]);
+  });
+});
