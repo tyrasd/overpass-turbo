@@ -2302,8 +2302,8 @@ class IDE {
         const correction = err.repaired.join("");
         const correction_html = err.repaired
           .map((ffs_result_part, i) => {
-            if (i % 2 === 1) return `<b>${ffs_result_part}</b>`;
-            else return ffs_result_part;
+            if (i % 2 === 1) return formatHTML`<b>${ffs_result_part}</b>`;
+            else return formatHTML`${ffs_result_part}`;
           })
           .join("");
         $("#ffs-dialog #ffs-dialog-typo-correction").html(correction_html);
