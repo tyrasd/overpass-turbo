@@ -2,49 +2,81 @@
 import $ from "jquery";
 
 import {Base64} from "./misc";
+import type {QueryLang} from "./overpass";
 
-export default function autorepair(q, lng) {
-  const repair = {};
+/**
+ * The parts of an OverpassQL query whose text must not be mistaken for a
+ * statement: comments, string literals and overpass turbo shortcuts.
+ */
+const opaqueQL =
+  /\/\*[\s\S]*?\*\/|\/\/[^\n]*|"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|{{[\s\S]*?}}/g;
 
-  const comments = {};
+/**
+ * An OverpassQL output statement such as `.foo out body;`: the whitespace in
+ * front of it, the name of its input set (if any), what separates the two
+ * (whitespace and masked comments) and its parameters. Words which merely
+ * contain "out", like the set `.routes`, and a set named `.out` are not matched.
+ */
+const outStatementQL =
+  /(\n?[^\S\n]*)(?:\.([^\s.:;(){}]+)((?:\s|\/\*[^*]*\*\/)+))?(?<!\.)\bout\b([^:;"\]]*);/g;
 
-  (function init() {
-    // replace comments with placeholders
-    // (we do not want to autorepair stuff which is commented out.)
-    let cs, placeholder;
-    if (lng == "xml") {
-      cs = q.match(/<!--[\s\S]*?-->/g) || [];
-      for (const csi of cs) {
-        placeholder = `<!--${Base64.encode(Math.random().toString())}-->`; //todo: use some kind of checksum or hash maybe?
-        q = q.replace(csi, placeholder);
-        comments[placeholder] = csi;
-      }
-    } else {
-      cs = q.match(/\/\*[\s\S]*?\*\//g) || []; // multiline comments: /*...*/
-      for (const csi of cs) {
-        placeholder = `/*${Base64.encode(Math.random().toString())}*/`; //todo: use some kind of checksum or hash maybe?
-        q = q.replace(csi, placeholder);
-        comments[placeholder] = csi;
-      }
-      cs = q.match(/\/\/[^\n]*/g) || []; // single line comments: //...
-      for (const csi of cs) {
-        placeholder = `/*${Base64.encode(Math.random().toString())}*/`; //todo: use some kind of checksum or hash maybe?
-        q = q.replace(csi, placeholder);
-        comments[placeholder] = csi;
-      }
-    }
-  })();
+/**
+ * Repairs obvious mistakes in a query, such as a missing recurse statement or
+ * an output format the OSM editors cannot consume.
+ *
+ * Each repair rewrites the query held by the instance, so several can be
+ * applied in turn before reading the result back with {@link getQuery}.
+ */
+export default class Autorepair {
+  /**
+   * The comments of the original query (and the strings and shortcuts of an
+   * OverpassQL one), keyed by the placeholder standing in for them, so that
+   * their content is not itself repaired.
+   */
+  private readonly masked: Record<string, string> = {};
 
-  repair.getQuery = () => {
-    // expand placeholded comments
-    for (const placeholder in comments) {
-      q = q.replace(placeholder, comments[placeholder]);
-    }
-    return q;
-  };
+  /** Matches the masked parts, as well as the placeholders. */
+  private readonly maskedParts: RegExp;
 
-  repair.recurse = () => {
-    if (lng == "xml") {
+  constructor(
+    private query: string,
+    private readonly lng: QueryLang
+  ) {
+    this.maskedParts = lng == "xml" ? /<!--[\s\S]*?-->/g : opaqueQL;
+    this.query = this.query.replace(this.maskedParts, (original) => {
+      //todo: use some kind of checksum or hash maybe?
+      const token = Base64.encode(Math.random().toString());
+      let placeholder = `/*${token}*/`;
+      if (lng == "xml") placeholder = `<!--${token}-->`;
+      else if (/^["']/.test(original)) placeholder = `"${token}"`;
+      else if (original.startsWith("{{")) placeholder = `{{${token}}}`;
+      this.masked[placeholder] = original;
+      return placeholder;
+    });
+  }
+
+  /** The query, with the repairs applied and its masked parts restored. */
+  getQuery(): string {
+    this.query = this.query.replace(
+      this.maskedParts,
+      (part) => this.masked[part] ?? part
+    );
+    return this.query;
+  }
+
+  /**
+   * Makes each output statement also output the elements it references.
+   *
+   * If the query was already repaired and still shows no data (e.g. a relation
+   * whose members are all relations), recurse down fully instead.
+   */
+  recurse(): boolean {
+    let q = this.query;
+    const repeated = Object.values(this.masked).some((original) =>
+      original.includes("added by auto repair")
+    );
+    if (this.lng == "xml") {
+      const type = repeated ? "down-rel" : "down";
       // do some fancy mixture between regex magic and xml as html parsing :€
       const prints =
         q.match(/(\n?[^\S\n]*<print[\s\S]*?(\/>|<\/print>))/g) || [];
@@ -63,32 +95,28 @@ export default function autorepair(q, lng) {
         }
         q = q.replace(
           prints[i],
-          `\n${ws}<!-- added by auto repair -->\n${ws}<union${add1}>\n${ws}  <item${add2}/>\n${ws}  <recurse${add3} type="down"/>\n${ws}</union>\n${ws}<!-- end of auto repair --><autorepair>${i}</autorepair>`
+          `\n${ws}<!-- added by auto repair -->\n${ws}<union${add1}>\n${ws}  <item${add2}/>\n${ws}  <recurse${add3} type="${type}"/>\n${ws}</union>\n${ws}<!-- end of auto repair --><autorepair>${i}</autorepair>`
         );
       }
       for (let i = 0; i < prints.length; i++)
         q = q.replace(`<autorepair>${i}</autorepair>`, prints[i]);
     } else {
-      const outs = q.match(/(\n?[^\S\n]*(\.[^.;]+)?out[^:;"\]]*;)/g) || [];
-      for (let i = 0; i < outs.length; i++) {
-        const ws = outs[i].match(/^\n?(\s*)/)[0]; // amount of whitespace
-        const from = outs[i].match(/\.([^;.]+?)\s+out/);
-        let add;
-        if (from) add = `(.${from[1]};.${from[1]} >;)->.${from[1]};`;
-        else add = "(._;>;);";
-        q = q.replace(
-          outs[i],
-          `${ws}/*added by auto repair*/${ws}${add}${ws}/*end of auto repair*/<autorepair>${i}</autorepair>`
-        );
-      }
-      for (let i = 0; i < outs.length; i++)
-        q = q.replace(`<autorepair>${i}</autorepair>`, outs[i]);
+      const recurse = repeated ? ">>" : ">";
+      q = q.replace(outStatementQL, (out, ws, from) => {
+        const add = from
+          ? `(.${from};.${from} ${recurse};)->.${from};`
+          : `(._;${recurse};);`;
+        return `${ws}/*added by auto repair*/${ws}${add}${ws}/*end of auto repair*/${out}`;
+      });
     }
+    this.query = q;
     return true;
-  };
+  }
 
-  repair.editors = () => {
-    if (lng == "xml") {
+  /** Rewrites the query to the output format the OSM editors can consume. */
+  editors(): boolean {
+    let q = this.query;
+    if (this.lng == "xml") {
       // 1. fix <osm-script output=*
       const src = q.match(/<osm-script([^>]*)>/);
       if (src) {
@@ -140,83 +168,74 @@ export default function autorepair(q, lng) {
           "$1xml$3/*fixed by auto repair*/"
         );
       // 2. fix print statements: non meta output, overpass geometries
-      const prints = q.match(/(\.([^;.]+?)\s+)?(\bout\b[^:;"\]]*;)/g) || [];
-      for (const print_i of prints) {
-        // eslint-disable-next-line prefer-const
-        let [print, , out_set, out_statement] = print_i.match(
-          /(\.([^;.]+?)\s+)?(\bout[^:;"\]]*;)/
-        );
-        let new_print = print;
-        let new_out_statement;
+      q = q.replace(outStatementQL, (print, ws, from, separator, options) => {
+        let new_options = options;
+        let recurse = "";
         // non meta output
         if (
-          out_statement.match(/\s(body|skel|ids|tags|count)/) ||
-          !out_statement.match(/\s(meta)/)
-        ) {
-          new_out_statement = out_statement
-            .replace(/\s(body|skel|ids|tags|count|meta)/g, "")
-            .replace(/^out/, "out meta");
-          new_print = new_print.replace(out_statement, new_out_statement);
-          out_statement = new_out_statement;
-        }
-        // overpass geometry modes
-        if (out_statement.match(/\s(center|bb|geom)/)) {
-          new_out_statement = out_statement.replace(/\s(center|bb|geom)/g, "");
-          new_print = new_print.replace(out_statement, new_out_statement);
-          out_statement = new_out_statement;
-          if (out_set) {
-            new_print = `(.${out_set};.${out_set} >;)->.${out_set}; ${new_print}`;
-          } else {
-            new_print = `(._;>;); ${new_print}`;
-          }
-        }
-        if (new_print != print)
-          q = q.replace(print, `${new_print}/*fixed by auto repair*/`);
-      }
-    }
-    return true;
-  };
-
-  return repair;
-}
-
-autorepair.detect = {};
-autorepair.detect.editors = (q, lng) => {
-  // todo: test this
-  // todo: move into autorepair "module" /// todo. done?
-  q = q.replace(/{{.*?}}/g, "");
-  const err = {};
-  if (lng == "xml") {
-    try {
-      const xml = $.parseXML(`<x>${q}</x>`);
-      const out = $("osm-script", xml).attr("output");
-      if (out !== undefined && out !== "xml") err.output = true;
-      $("print", xml).each((i, p) => {
-        if ($(p).attr("mode") !== "meta") err.meta = true;
-      });
-      $("print", xml).each((i, p) => {
-        if (
-          $(p)
-            .attr("geometry")
-            .match(/(center|bounds|full)/)
+          options.match(/\s(body|skel|ids|tags|count)/) ||
+          !options.match(/\s(meta)/)
         )
-          err.geometry = true;
+          new_options = ` meta${options.replace(/\s(body|skel|ids|tags|count|meta)/g, "")}`;
+        // overpass geometry modes
+        if (new_options.match(/\s(center|bb|geom)/)) {
+          new_options = new_options.replace(/\s(center|bb|geom)/g, "");
+          recurse = from ? `(.${from};.${from} >;)->.${from}; ` : "(._;>;); ";
+        }
+        if (new_options == options) return print;
+        const set = from ? `.${from}${separator}` : "";
+        return `${ws}${recurse}${set}out${new_options};/*fixed by auto repair*/`;
       });
-    } catch {} // ignore xml syntax errors ?!
-  } else {
-    // ignore comments
-    q = q.replace(/\/\*[\s\S]*?\*\//g, "");
-    q = q.replace(/\/\/[^\n]*/g, "");
-    const out = q.match(/\[\s*out\s*:\s*([^\]\s]+)\s*\]/);
-    if (out && out[1] != "xml") err.output = true;
-    const prints = q.match(/out([^:;]*);/g);
-    prints?.forEach((p) => {
-      if (p.match(/\s(body|skel|ids|tags)/) || !p.match(/meta/))
-        err.meta = true;
-    });
-    prints?.forEach((p) => {
-      if (p.match(/\s(center|bb|geom)/)) err.geometry = true;
-    });
+    }
+    this.query = q;
+    return true;
   }
-  return Object.keys(err).length === 0;
-};
+
+  /**
+   * Whether a query already produces output the OSM editors can consume, and
+   * so needs no repair by {@link editors}. The two belong together: this must
+   * report exactly the problems that one fixes.
+   *
+   * It is static, and strips comments, strings and shortcuts rather than
+   * masking them the way the constructor does, because it only inspects a query
+   * — nothing is written back, so they just have to be kept from matching.
+   */
+  static isEditorCompatible(q: string, lng: QueryLang): boolean {
+    if (lng == "xml") {
+      q = q.replace(/{{.*?}}/g, ""); // ignore shortcuts
+      try {
+        const xml = $.parseXML(`<x>${q}</x>`);
+        const output = $("osm-script", xml).attr("output");
+        if (output !== undefined && output !== "xml") return false;
+        const prints = $("print", xml).toArray();
+        if (prints.some((p) => $(p).attr("mode") !== "meta")) return false;
+        if (
+          prints.some((p) =>
+            $(p)
+              .attr("geometry")
+              .match(/(center|bounds|full)/)
+          )
+        )
+          return false;
+      } catch {} // ignore xml syntax errors ?!
+      return true;
+    }
+    // ignore comments, strings and shortcuts
+    q = q.replace(opaqueQL, (original) =>
+      /^["']/.test(original) ? '""' : " "
+    );
+    const out = q.match(/\[\s*out\s*:\s*([^\]\s]+)\s*\]/);
+    if (out && out[1] != "xml") return false;
+    const prints = Array.from(
+      q.matchAll(outStatementQL),
+      ([, , , , options]) => options
+    );
+    if (
+      prints.some(
+        (p) => p.match(/\s(body|skel|ids|tags|count)/) || !p.match(/\s(meta)/)
+      )
+    )
+      return false;
+    return !prints.some((p) => p.match(/\s(center|bb|geom)/));
+  }
+}

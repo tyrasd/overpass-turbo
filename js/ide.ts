@@ -1,18 +1,25 @@
 import {Canvg} from "canvg";
-import CodeMirror from "codemirror";
 import {default as colorbrewer} from "colorbrewer";
 import colormap from "colormap";
-import html2canvas from "html2canvas";
-import "leaflet";
-import $ from "jquery";
 // global ide object
-import debounce from "lodash/debounce";
+import {debounce} from "es-toolkit";
+import html2canvas from "html2canvas";
+import $ from "jquery";
+import * as L from "leaflet";
+import {SearchControl} from "leaflet-geosearch";
 import togpx from "togpx";
 import tokml from "tokml";
 
 import Autorepair from "./autorepair";
 //import { schemegroups as colorbrewer } from "colorbrewer";
 import configs from "./configs";
+import {type DialogButton, showDialog} from "./dialog";
+import {
+  createDataViewer,
+  createPlainEditor,
+  createQueryEditor,
+  type Editor
+} from "./editor";
 import {
   ffs_construct_query,
   ffs_invalidateCache,
@@ -22,33 +29,18 @@ import {
 import {requestJson, requestText} from "./httpRequest";
 import i18n from "./i18n";
 import * as josm from "./josmRemoteControl";
+import LocationFilter from "./leaflet.locationfilter";
 import {Base64, htmlentities, lzw_encode, lzw_decode} from "./misc";
-import * as osmnames from "./osmnames";
+import OsmNamesProvider from "./osmnames";
 import overpass, {type QueryLang} from "./overpass";
 import {fetchInstances, type OverpassInstance} from "./overpass-servers";
 import Query from "./query";
 import settings from "./settings";
 import shortcuts, {Shortcut} from "./shortcuts";
 import sync, {type SyncedQuery} from "./sync-with-osm";
+import {updateTableFromGeoJson, updateTableFromRawData} from "./table";
 import {applyTheme, onThemeChange, type Theme} from "./theme";
 import urlParameters from "./urlParameters";
-
-declare module "leaflet" {
-  // leaflet.locationfilter ships no type definitions
-  // eslint-disable-next-line no-unused-vars
-  class LocationFilter extends Layer {
-    constructor(options?: {
-      enable?: boolean;
-      adjustButton?: boolean;
-      enableButton?: boolean;
-    });
-    isEnabled(): boolean;
-    enable(): void;
-    disable(): void;
-    getBounds(): LatLngBounds;
-    setBounds(bounds: LatLngBounds): void;
-  }
-}
 
 declare global {
   // the jQuery UI widgets used by the IDE ("jquery-ui" ships no type definitions)
@@ -69,38 +61,17 @@ type CopyData = Record<string, string>;
 /** an item of the autocomplete source lists used by {@link make_combobox} */
 type ComboboxItem = string | {value: string; label: string};
 
-/** a button of the modal dialogs created by {@link showDialog} */
-interface DialogButton {
-  name: string;
-  callback?: () => void;
-}
-
 /** the `{{data:…}}` statement of a query, e.g. `{{data:overpass,server=…}}` */
 interface DataSource {
   mode: string;
   options: Record<string, string>;
 }
 
-/**
- * the subset of the CodeMirror API used by the IDE. it is also implemented by
- * the plain textarea fallback (see `settings.use_rich_editor`).
- */
-interface Editor {
-  getValue(): string;
-  setValue(value: string): void;
-  lineCount(): number;
-  addLineClass(line: number, where: string, className: string): void;
-  removeLineClass(line: number, where: string, className: string): void;
-  getOption(option: string): unknown;
-  setOption(option: string, value: unknown): void;
-  on(event: string, handler: (editor: Editor) => void): void;
-}
-
 /** the leaflet map, including the layers/controls attached to it by the IDE */
 export interface OverpassTurboMap extends L.Map {
   tile_layer: L.TileLayer;
   inv_opacity_layer: L.TileLayer;
-  bboxfilter: import("leaflet").LocationFilter;
+  bboxfilter: LocationFilter;
 }
 
 // Handler to allow copying in various MIME formats
@@ -192,59 +163,10 @@ function make_combobox(
   inputElement.is_combobox = true;
 } // make_combobox()
 
-function showDialog(
-  title: string,
-  content: string,
-  buttons: DialogButton[]
-): void {
-  const dialogContent = `\
-      <div class="modal is-active">\
-        <div class="modal-background"></div>\
-        <div class="modal-card">\
-          <header class="modal-card-head">\
-            <p class="modal-card-title">${title}</p>\
-            <button class="delete" aria-label="close"></button>\
-          </header>\
-          <section class="modal-card-body">\
-            ${content}\
-          </section>\
-          <footer class="modal-card-foot">\
-            <div class="level">\
-              <div class="level-right">\
-                <div class="level-item">\
-                </div>\
-              </div>\
-            </div>\
-          </footer>\
-        </div>\
-      </div>\
-    `;
-
-  // Create modal in body
-  const element = $(dialogContent);
-  // Handle close event
-  $(".delete", element).click(() => $(element).remove());
-
-  // Add all the buttons
-  for (const index in buttons) {
-    const button = buttons[index];
-    $(`<button class="button">${button.name}</button>`)
-      .click(() => {
-        button.callback?.();
-        // destroy modal dialog after callback, see #528
-        $(element).remove();
-      })
-      .appendTo($("footer .level-item", element));
-  }
-
-  // Add the element to the body
-  element.appendTo("body");
-}
-
 class IDE {
   // == private members ==
-  private attribControl: L.Control.Attribution = null;
-  private scaleControl: L.Control.Scale = null;
+  private attribControl: L.AttributionControl = null;
+  private scaleControl: L.ScaleControl = null;
   private queryParser = new Query();
   /** `true` if the query is to be run on startup, or a callback to be invoked once its data is loaded */
   private run_query_on_startup: boolean | (() => void) = false;
@@ -331,13 +253,13 @@ class IDE {
 
   // == public methods ==
 
-  init() {
+  async init() {
     this.waiter.addInfo("ide starting up");
     $("#overpass-turbo-version").html(
-      `overpass-turbo <code>${GIT_VERSION}</code>` // eslint-disable-line no-undef
+      `overpass-turbo <code>${import.meta.env.VITE_GIT_VERSION}</code>`
     );
     $("#overpass-turbo-dependencies").html(
-      APP_DEPENDENCIES // eslint-disable-line no-undef
+      import.meta.env.VITE_APP_DEPENDENCIES
     );
     // (very raw) compatibility check <- TODO: put this into its own function
     if (
@@ -365,10 +287,6 @@ class IDE {
     // apply the color theme as early as possible to avoid a flash of the
     // wrong scheme
     applyTheme(settings.theme as Theme);
-    // translate ui
-    this.waiter.addInfo("translate ui");
-    i18n.translate().then(() => this.initAfterI18n());
-
     if (sync.enabled) {
       $("#load-dialog .osm").show();
       if (sync.authenticated()) {
@@ -376,6 +294,13 @@ class IDE {
         $("#logout").appendTo($("#logout").parent());
       }
     }
+    if (!navigator.userAgent.includes("Mobile")) {
+      $(".mobile-only").hide();
+    }
+    // translate ui
+    this.waiter.addInfo("translate ui");
+    await i18n.translate();
+    await this.initAfterI18n();
   }
 
   async initAfterI18n() {
@@ -436,164 +361,45 @@ class IDE {
       "<span class='ui-resizable-handle ui-resizable-se ui-icon ui-icon-gripsmall-diagonal-se'/>"
     );
 
-    // init codemirror
-    $<HTMLTextAreaElement>("#editor textarea")[0].value =
-      settings.code["overpass"];
+    // init the query editor
+    const textarea = $<HTMLTextAreaElement>("#editor textarea")[0];
+    textarea.value = settings.code["overpass"];
     if (settings.use_rich_editor) {
-      CodeMirror.defineMIME("text/x-overpassQL", {
-        name: "clike",
-        keywords: (function (str) {
-          const r = {};
-          const a = str.split(" ");
-          for (const ai of a) r[ai] = true;
-          return r;
-        })(
-          "out json xml custom popup timeout maxsize bbox" + // initial declarations
-            " date diff adiff" + //attic declarations
-            " foreach" + // block statements
-            " relation rel way node is_in area around user uid user_touched uid_touched newer changed poly pivot nwr nw nr wr derived" + // queries
-            " out meta body skel tags ids count qt asc" + // actions
-            " center bb geom" // geometry types
-          //+"r w n br bw" // recursors
-        )
-      });
-      CodeMirror.defineMIME("text/x-overpassXML", "xml");
-      CodeMirror.defineMode("xml+mustache", (config) =>
-        CodeMirror.multiplexingMode(
-          CodeMirror.multiplexingMode(CodeMirror.getMode(config, "xml"), {
-            open: "{{",
-            close: "}}",
-            mode: CodeMirror.getMode(config, "text/plain"),
-            delimStyle: "mustache"
-          }),
-          {
-            open: "{{style:",
-            close: "}}",
-            mode: CodeMirror.getMode(config, "text/css"),
-            delimStyle: "mustache"
-          }
-        )
-      );
-      CodeMirror.defineMode("ql+mustache", (config) =>
-        CodeMirror.multiplexingMode(
-          CodeMirror.multiplexingMode(
-            CodeMirror.getMode(config, "text/x-overpassQL"),
-            {
-              open: "{{",
-              close: "}}",
-              mode: CodeMirror.getMode(config, "text/plain"),
-              delimStyle: "mustache"
-            }
-          ),
-          {
-            open: "{{style:",
-            close: "}}",
-            mode: CodeMirror.getMode(config, "text/css"),
-            delimStyle: "mustache"
-          }
-        )
-      );
-      CodeMirror.defineMode("sql+mustache", (config) =>
-        CodeMirror.multiplexingMode(
-          CodeMirror.multiplexingMode(
-            CodeMirror.getMode(config, "text/x-sql"),
-            {
-              open: "{{",
-              close: "}}",
-              mode: CodeMirror.getMode(config, "text/plain"),
-              delimStyle: "mustache"
-            }
-          ),
-          {
-            open: "{{style:",
-            close: "}}",
-            mode: CodeMirror.getMode(config, "text/css"),
-            delimStyle: "mustache"
-          }
-        )
-      );
-      const autoCloseTagsOptions = {
-        indentTags: ["osm-script", "query", "union", "foreach", "difference"]
-      };
       const onCodeChange = debounce(
-        (e) => {
-          settings.code["overpass"] = e.getValue();
+        async () => {
+          settings.code["overpass"] = ide.getRawQuery();
           settings.save();
-          ide.getQuery({}).then(() => {
-            const query_lang = ide.getQueryLang();
-            // update syntax highlighting mode
-            switch (query_lang) {
-              case "xml":
-                if (e.getOption("mode") != "xml+mustache") {
-                  e.setOption("autoCloseTags", autoCloseTagsOptions);
-                  e.setOption("matchBrackets", false);
-                  e.setOption("mode", "xml+mustache");
-                }
-                break;
-              case "SQL":
-                if (e.getOption("mode") != "sql+mustache") {
-                  e.setOption("autoCloseTags", false);
-                  e.setOption("matchBrackets", true);
-                  e.setOption("mode", "sql+mustache");
-                }
-                break;
-              default:
-                if (e.getOption("mode") != "ql+mustache") {
-                  e.setOption("autoCloseTags", false);
-                  e.setOption("matchBrackets", true);
-                  e.setOption("mode", "ql+mustache");
-                }
+          await ide.getQuery({});
+          // update syntax highlighting mode
+          ide.codeEditor.setLanguage(ide.getQueryLang());
+          // check for inactive ui elements
+          const bbox_filter = $(".leaflet-control-buttons-bboxfilter");
+          if (ide.getRawQuery().match(/\{\{bbox\}\}/)) {
+            if (bbox_filter.hasClass("disabled")) {
+              bbox_filter.removeClass("disabled");
+              bbox_filter.attr("data-t", "[title]map_controlls.select_bbox");
+              i18n.translate_ui(bbox_filter[0]);
             }
-            // check for inactive ui elements
-            const bbox_filter = $(".leaflet-control-buttons-bboxfilter");
-            if (ide.getRawQuery().match(/\{\{bbox\}\}/)) {
-              if (bbox_filter.hasClass("disabled")) {
-                bbox_filter.removeClass("disabled");
-                bbox_filter.attr("data-t", "[title]map_controlls.select_bbox");
-                i18n.translate_ui(bbox_filter[0]);
-              }
-            } else {
-              if (!bbox_filter.hasClass("disabled")) {
-                bbox_filter.addClass("disabled");
-                bbox_filter.attr(
-                  "data-t",
-                  "[title]map_controlls.select_bbox_disabled"
-                );
-                i18n.translate_ui(bbox_filter[0]);
-              }
+          } else {
+            if (!bbox_filter.hasClass("disabled")) {
+              bbox_filter.addClass("disabled");
+              bbox_filter.attr(
+                "data-t",
+                "[title]map_controlls.select_bbox_disabled"
+              );
+              i18n.translate_ui(bbox_filter[0]);
             }
-          });
+          }
         },
         100,
-        {leading: true, trailing: true}
+        {edges: ["leading", "trailing"]}
       );
-      ide.codeEditor = CodeMirror.fromTextArea($("#editor textarea")[0], {
-        lineNumbers: true,
-        lineWrapping: true,
-        mode: "text/plain",
-        autoCloseTags: autoCloseTagsOptions
-      });
-      ide.codeEditor.on("change", onCodeChange);
+      ide.codeEditor = createQueryEditor(textarea, onCodeChange);
       // fire change handler after initialization
-      onCodeChange(ide.codeEditor);
+      onCodeChange();
     } else {
-      // use non-rich editor
-      const textarea = $("#editor textarea")[0] as HTMLTextAreaElement &
-        Partial<Editor>;
-      textarea.getValue = function () {
-        return this.value;
-      };
-      textarea.setValue = function (v: string) {
-        this.value = v;
-      };
-      textarea.lineCount = function () {
-        return this.value.split(/\r\n|\r|\n/).length;
-      };
-      textarea.addLineClass = function () {};
-      textarea.removeLineClass = function () {};
-      ide.codeEditor = textarea as unknown as Editor;
-      $("#editor textarea").bind("input change", (e) => {
-        settings.code["overpass"] = (e.target as typeof textarea).getValue();
+      ide.codeEditor = createPlainEditor(textarea, () => {
+        settings.code["overpass"] = ide.getRawQuery();
         settings.save();
       });
     }
@@ -603,19 +409,13 @@ class IDE {
       ide.codeEditor.setValue(args.query);
     }
     // init dataviewer
-    ide.dataViewer = CodeMirror($("#data")[0], {
-      value: "no data loaded yet",
-      lineNumbers: true,
-      readOnly: true,
-      mode: "javascript"
-    });
+    ide.dataViewer = createDataViewer($("#data")[0], "no data loaded yet");
 
     // CodeMirror picks its theme via an option, so it cannot follow the
     // `data-theme` attribute through CSS like the rest of the ui does
     onThemeChange((theme) => {
-      const cmTheme = theme === "dark" ? "nord" : "default";
-      ide.codeEditor?.setOption?.("theme", cmTheme);
-      ide.dataViewer.setOption("theme", cmTheme);
+      ide.codeEditor.setTheme(theme);
+      ide.dataViewer.setTheme(theme);
     });
 
     // init leaflet
@@ -633,7 +433,7 @@ class IDE {
       maxNativeZoom: 19,
       maxZoom: ide.map.options.maxZoom
     });
-    const attribControl = (ide.attribControl = new L.Control.Attribution({
+    const attribControl = (ide.attribControl = new L.AttributionControl({
       position: "bottomright"
     }));
     attribControl.addAttribution(tilesAttrib);
@@ -642,12 +442,12 @@ class IDE {
     ide.map.setView(pos, settings.coords_zoom).addLayer(tiles);
     ide.map.tile_layer = tiles;
     // inverse opacity layer
-    ide.map.inv_opacity_layer = L.tileLayer(
+    ide.map.inv_opacity_layer = new L.TileLayer(
       "data:image/gif;base64,R0lGODlhAQABAIAAAP7//wAAACH5BAAAAAAALAAAAAABAAEAAAICRAEAOw=="
     ).setOpacity(1 - settings.background_opacity);
     if (settings.background_opacity != 1)
       ide.map.inv_opacity_layer.addTo(ide.map);
-    ide.scaleControl = new L.Control.Scale({metric: true, imperial: false});
+    ide.scaleControl = new L.ScaleControl({metric: true, imperial: false});
     ide.scaleControl.addTo(ide.map);
     ide.map.on("moveend", () => {
       settings.coords_lat = ide.map.getCenter().lat;
@@ -657,26 +457,38 @@ class IDE {
     });
 
     // tabs
-    $("#dataviewer > div#data")[0].style.zIndex = "-1001";
+    const tabDivs = {Map: "#map", Data: "#data", Table: "#table"};
+    const activeTab = $(".tabs li.is-active");
+    const activeTabClass = Object.keys(tabDivs).find((c) =>
+      activeTab.hasClass(c)
+    );
+    for (const [name, sel] of Object.entries(tabDivs)) {
+      $(sel)[0].style.zIndex = name === activeTabClass ? "1001" : "-1001";
+    }
     $(".tabs li").bind("click", (e) => {
-      if ($(e.target).hasClass("is-active")) {
+      const $li = $(e.target).closest("li");
+      if ($li.hasClass("is-active")) {
         return;
-      } else {
-        $("#dataviewer > div#data")[0].style.zIndex = String(
-          -1 * +$("#dataviewer > div#data")[0].style.zIndex
-        );
-        $(".tabs li").toggleClass("is-active");
       }
+      const tabClass = (Object.keys(tabDivs) as (keyof typeof tabDivs)[]).find(
+        (c) => $li.hasClass(c)
+      );
+      if (tabClass) {
+        for (const [c, sel] of Object.entries(tabDivs)) {
+          $(sel)[0].style.zIndex = c === tabClass ? "1001" : "-1001";
+        }
+      }
+      $(".tabs li").removeClass("is-active");
+      $li.addClass("is-active");
     });
 
     // keyboard event listener
     $(document).keydown((event) => ide.onKeyPress(event));
 
     // leaflet extension: more map controls
-    const MapButtons = L.Control.extend({
-      options: {
-        position: "topleft"
-      },
+    class MapButtons extends L.Control {
+      static defaultOptions = {position: "topleft" as const};
+
       onAdd() {
         // create the control container with a particular class name
         const container = L.DomUtil.create(
@@ -693,7 +505,7 @@ class IDE {
         link.className += " t";
         link.setAttribute("data-t", "[title]map_controlls.zoom_to_data");
         i18n.translate_ui(link);
-        L.DomEvent.addListener(
+        L.DomEvent.on(
           link,
           "click",
           () => {
@@ -724,7 +536,7 @@ class IDE {
           );
         }
         i18n.translate_ui(link);
-        L.DomEvent.addListener(
+        L.DomEvent.on(
           link,
           "click",
           () => {
@@ -752,7 +564,7 @@ class IDE {
         link.className += " t";
         link.setAttribute("data-t", "[title]map_controlls.select_bbox");
         i18n.translate_ui(link);
-        L.DomEvent.addListener(
+        L.DomEvent.on(
           link,
           "click",
           (e) => {
@@ -781,7 +593,7 @@ class IDE {
         link.className += " t";
         link.setAttribute("data-t", "[title]map_controlls.toggle_wide_map");
         i18n.translate_ui(link);
-        L.DomEvent.addListener(
+        L.DomEvent.on(
           link,
           "click",
           (e) => {
@@ -808,7 +620,7 @@ class IDE {
         link.className += " t";
         link.setAttribute("data-t", "[title]map_controlls.toggle_data");
         i18n.translate_ui(link);
-        L.DomEvent.addListener(
+        L.DomEvent.on(
           link,
           "click",
           (e) => {
@@ -822,7 +634,7 @@ class IDE {
         );
         return container;
       }
-    });
+    }
     ide.map.addControl(new MapButtons());
     // prevent propagation of doubleclicks on map controls
     $(".leaflet-control-buttons > a").bind("dblclick", (e) =>
@@ -840,78 +652,30 @@ class IDE {
         at: "right center"
       }
     });
-    // leaflet extension: search box
-    const SearchBox = L.Control.extend({
-      options: {
-        position: "topright"
-      },
-      onAdd() {
-        const container = L.DomUtil.create(
-          "div",
-          "leaflet-control-search control has-icons-left"
-        );
-        container.style.position = "absolute";
-        container.style.right = "0";
-        const inp = L.DomUtil.create("input", "input is-rounded", container);
-        $('<span class="icon is-left"><span class="fas fa-search"/></span>')
-          .click(function () {
-            $(this).prev().autocomplete("search");
-          })
-          .insertAfter(inp);
-        inp.id = "search";
-        inp.type = "search";
-        // hack against focus stealing leaflet :/
-        inp.onclick = () => inp.focus();
-        // prevent propagation of doubleclicks to map container
-        container.ondblclick = function (e: MouseEvent) {
-          e.stopPropagation();
-        };
-        // autocomplete functionality
-        $(inp).autocomplete({
-          async source(request, response) {
-            try {
-              const results = await osmnames.get(request.term);
-              response(
-                results.slice(0, 10).map((result) => ({
-                  label: result.name,
-                  value: result.name,
-                  result
-                }))
-              );
-            } catch (error) {
-              // todo: better error handling
-              console.error(error);
-              response([]);
-            }
-          },
-          minLength: 2,
-          autoFocus: true,
-          select(event, ui) {
-            const {lat, lon, bounds} = ui.item.result;
-            if (bounds)
-              ide.map.fitBounds(
-                L.latLngBounds([
-                  [bounds[0], bounds[1]],
-                  [bounds[2], bounds[3]]
-                ]),
-                {maxZoom: 18}
-              );
-            else ide.map.panTo(new L.LatLng(lat, lon));
-            this.value = "";
-            return false;
-          },
-          open() {
-            $(this).removeClass("ui-corner-all").addClass("ui-corner-top");
-          },
-          close() {
-            $(this).addClass("ui-corner-all").removeClass("ui-corner-top");
-          }
-        });
-        $(inp).autocomplete("option", "delay", 20);
-        return container;
-      }
+    // search box
+    const searchBox = new SearchControl({
+      provider: new OsmNamesProvider(),
+      style: "bar",
+      showMarker: false,
+      autoClose: true,
+      minQueryLength: 2,
+      maxSuggestions: 10,
+      cacheSize: 100
     });
-    ide.map.addControl(new SearchBox());
+    ide.map.addControl(searchBox);
+    const searchInput = searchBox.searchElement.input;
+    searchInput.classList.add("t");
+    searchInput.setAttribute(
+      "data-t",
+      "[placeholder]ffs.placeholder;[aria-label]ffs.placeholder"
+    );
+    i18n.translate_ui(searchInput);
+    // close the suggestions when continuing with the map
+    ide.map.on("click", () => searchBox.clearResults(null));
+    // todo: better error handling
+    ide.map.on("geosearch/error", ({error}) =>
+      console.error("osmnames request failed", error)
+    );
     // add cross hairs to map
     $('<span class="fas fa-plus" />')
       .addClass("crosshairs")
@@ -919,11 +683,7 @@ class IDE {
       .appendTo("#map");
     if (settings.enable_crosshairs) $(".crosshairs").show();
 
-    ide.map.bboxfilter = new L.LocationFilter({
-      enable: !true,
-      adjustButton: false,
-      enableButton: false
-    }).addTo(ide.map);
+    ide.map.bboxfilter = new LocationFilter().addTo(ide.map);
 
     ide.map.on("popupopen popupclose", (e) => {
       if (typeof e.popup.layer != "undefined") {
@@ -942,9 +702,6 @@ class IDE {
           }); // for multipolygons!
       }
     });
-
-    // init overpass object
-    overpass.init();
 
     // event handlers for overpass object
     overpass.handlers["onProgress"] = function (msg, abortcallback) {
@@ -994,6 +751,16 @@ class IDE {
       // check if 'out' followed by any number of characters (non-greedy) and then 'count' is present in the query
       const isCountPresent = /out[^;]+?count/.test(query);
 
+      // helper: switch to table if it has rows, otherwise to data
+      function switchToTableOrData() {
+        const tableEl = document.getElementById("table");
+        if (tableEl && tableEl.querySelector("table")) {
+          ide.switchTab("Table");
+        } else {
+          ide.switchTab("Data");
+        }
+      }
+
       // show warning/info if only invisible data is returned and 'out...count' is not present in the query
       if (empty_msg == "no visible data") {
         if (!isCountPresent && !settings.no_autorepair) {
@@ -1023,7 +790,7 @@ class IDE {
                   settings.no_autorepair = true;
                   settings.save();
                 }
-                ide.switchTab("Data");
+                switchToTableOrData();
               }
             }
           ];
@@ -1033,15 +800,15 @@ class IDE {
             dialog_buttons
           );
         } else if (isCountPresent) {
-          ide.switchTab("Data");
+          switchToTableOrData();
         }
       }
       // auto tab switching (if only areas are returned)
-      if (empty_msg == "only areas returned") ide.switchTab("Data");
+      if (empty_msg == "only areas returned") switchToTableOrData();
       // auto tab switching (if nodes without coordinates are returned)
-      if (empty_msg == "no coordinates returned") ide.switchTab("Data");
+      if (empty_msg == "no coordinates returned") switchToTableOrData();
       // auto tab switching (if unstructured data is returned)
-      if (data_mode == "unknown") ide.switchTab("Data");
+      if (data_mode == "unknown") switchToTableOrData();
       // display empty map badge
       $(
         `<div id="map_blank" style="z-index:700; display:block; position:relative; top:50px; width:100%; text-align:center; background-color:#eee; opacity: 0.8;">${i18n.t(
@@ -1053,11 +820,13 @@ class IDE {
       amount_bytes,
       amount_txt,
       amount_elements,
+      has_remark,
       abortCB,
       continueCB
     ) {
       if (
         (amount_elements > 5e3 || amount_bytes > 1e7) &&
+        !has_remark &&
         !settings.disable_warning_huge_data
       ) {
         ide.waiter.close();
@@ -1153,17 +922,19 @@ class IDE {
       ide.highlightError(linenumber);
     };
     overpass.handlers["onRawDataPresent"] = function () {
-      ide.dataViewer.setOption("mode", overpass.resultType);
-      try {
-        ide.dataViewer.setValue(overpass.resultText);
-      } catch {
-        ide.dataViewer.setOption("mode", "text");
-        ide.dataViewer.setValue(overpass.resultText);
+      ide.dataViewer.setLanguage(overpass.resultType);
+      ide.dataViewer.setValue(overpass.resultText);
+      const tableEl = document.getElementById("table");
+      if (tableEl.innerHTML === "" && overpass.resultText) {
+        updateTableFromRawData(overpass.resultText, tableEl);
       }
     };
     overpass.handlers["onGeoJsonReady"] = function () {
       // show layer
       ide.map.addLayer(overpass.osmLayer);
+      // render table from geojson if available
+      const tableEl = document.getElementById("table");
+      updateTableFromGeoJson(overpass.geojson?.features, tableEl);
       // autorun callback (e.g. zoom to data)
       if (typeof ide.run_query_on_startup === "function") {
         ide.run_query_on_startup();
@@ -1220,16 +991,19 @@ class IDE {
               )}: ${duration}ms<br>`;
             }
             if (overpass.timestamp) {
-              str +=
-                `${i18n.t("data_stats.lag")}: ${Math.floor(
-                  backlogOverpass / 1000
-                )}s` + ` <small>${i18n.t("data_stats.lag.expl")}</small>`;
+              const delta = new Intl.RelativeTimeFormat(
+                i18n.getLanguage()
+              ).format(-Math.round(backlogOverpass / 1000), "seconds");
+              str += `${i18n.t("data_stats.lag")}: ${delta}`;
             }
             if (overpass.timestampAreas) {
-              str +=
-                `<br>${i18n.t("data_stats.lag_areas")}: ${Math.floor(
-                  backlogOverpassAreas / 1000
-                )}s` + ` <small>${i18n.t("data_stats.lag.expl")}</small>`;
+              const delta = new Intl.RelativeTimeFormat(
+                i18n.getLanguage()
+              ).format(
+                -Math.round(backlogOverpassAreas / 100 / 3600) / 10,
+                "hours"
+              );
+              str += `<br>${i18n.t("data_stats.lag_areas")}: ${delta}`;
             }
             str += "</div>";
             return str;
@@ -1260,8 +1034,11 @@ class IDE {
             ide.map.closePopup(p);
             if (settings.hide_on_edit && p.layer) {
               const layer = p.layer;
-              overpass.osmLayer.getBaseLayer().removeLayer(layer.placeholder || layer);
-              if (layer.placeholder) overpass.osmLayer.getBaseLayer().removeLayer(layer);
+              overpass.osmLayer
+                .getBaseLayer()
+                .removeLayer(layer.placeholder || layer);
+              if (layer.placeholder)
+                overpass.osmLayer.getBaseLayer().removeLayer(layer);
             }
           });
         });
@@ -1273,7 +1050,8 @@ class IDE {
 
     // run the query immediately, if the appropriate flag was set.
     if (ide.run_query_on_startup === true) {
-      ide.getQuery({}).then(ide.update_map.bind(this));
+      await ide.getQuery({});
+      void ide.update_map();
       // automatically zoom to data.
       if (
         !args.has_coords &&
@@ -1373,7 +1151,7 @@ class IDE {
     // - preparations -
     const q = this.getRawQuery(), // get original query
       lng = this.getQueryLang();
-    const autorepair = Autorepair(q, lng);
+    const autorepair = new Autorepair(q, lng);
     // - repairs -
     if (repair == "no visible data") {
       // repair missing recurse statements
@@ -1386,14 +1164,13 @@ class IDE {
     this.setQuery(autorepair.getQuery());
   }
   highlightError(line: number): void {
-    this.codeEditor.addLineClass(line - 1, "background", "errorline");
+    this.codeEditor.markErrorLine(line);
   }
   resetErrors(): void {
-    for (let i = 0; i < this.codeEditor.lineCount(); i++)
-      this.codeEditor.removeLineClass(i, "background", "errorline");
+    this.codeEditor.clearErrorLines();
   }
 
-  switchTab(tab: "Data" | "Map"): void {
+  switchTab(tab: "Data" | "Map" | "Table"): void {
     $(`.tabs li.${tab}`).click();
   }
 
@@ -1432,11 +1209,13 @@ class IDE {
     const dialog_buttons = [
       {
         name: i18n.t("dialog.delete"),
-        callback() {
-          sync
-            .delete(query.name)
-            .then(() => $(self).parent().remove())
-            .catch((err) => console.error(err));
+        async callback() {
+          try {
+            await sync.delete(query.name);
+            $(self).parent().remove();
+          } catch (err) {
+            console.error(err);
+          }
         }
       },
       {
@@ -1581,20 +1360,20 @@ class IDE {
     settings.save();
     $("#save-dialog").removeClass("is-active");
   }
-  onSaveOsmSumbit() {
+  async onSaveOsmSumbit() {
     const name = $<HTMLInputElement>("#save-dialog input[name=save]")[0].value;
     const query = this.compose_share_link(this.getRawQuery(), true).slice(3);
-    sync
-      .save({
+    try {
+      await sync.save({
         name: name,
         query: query
-      })
-      .then(() => {
-        $("#logout").show();
-        $("#logout").appendTo($("#logout").parent());
-        $("#save-dialog").removeClass("is-active");
-      })
-      .catch((err) => console.error(err));
+      });
+      $("#logout").show();
+      $("#logout").appendTo($("#logout").parent());
+      $("#save-dialog").removeClass("is-active");
+    } catch (err) {
+      console.error(err);
+    }
   }
   onSaveClose() {
     $("#save-dialog").removeClass("is-active");
@@ -1649,7 +1428,7 @@ class IDE {
       return "AAAAAAAA".substring(0, 9 - coords_cpr.length) + coords_cpr;
     }
   }
-  updateShareLink() {
+  async updateShareLink() {
     const baseurl = `${location.protocol}//${location.host}${location.pathname}`;
     const query = this.getRawQuery();
     const compress =
@@ -1686,28 +1465,40 @@ class IDE {
 
     // automatically minify urls if enabled
     if (configs.short_url_service != "") {
-      requestText(
-        configs.short_url_service + encodeURIComponent(share_link)
-      ).then(
-        (data) => {
-          $<HTMLAnchorElement>("div#share-dialog #share_link_a")[0].href = data;
-          $<HTMLTextAreaElement>(
-            "div#share-dialog #share_link_textarea"
-          )[0].value = data;
-        },
-        (error) => {
-          // not fatal: the unshortened link stays in place
-          console.error("failed to shorten the share link", error);
-        }
-      );
+      let data: string;
+      try {
+        data = await requestText(
+          configs.short_url_service + encodeURIComponent(share_link)
+        );
+      } catch (error) {
+        // not fatal: the unshortened link stays in place
+        console.error("failed to shorten the share link", error);
+        return;
+      }
+      $<HTMLAnchorElement>("div#share-dialog #share_link_a")[0].href = data;
+      $<HTMLTextAreaElement>("div#share-dialog #share_link_textarea")[0].value =
+        data;
     }
   }
   onShareClick() {
     $<HTMLInputElement>(
       "div#share-dialog input[name=include_coords]"
     )[0].checked = settings.share_include_pos;
-    this.updateShareLink();
+    $<HTMLSelectElement>(
+      "div#share-dialog select[name=share_compression]"
+    )[0].value = settings.share_compression;
+    void this.updateShareLink();
     $("#share-dialog").addClass("is-active");
+  }
+  onShareOptionsChange() {
+    settings.share_include_pos = $<HTMLInputElement>(
+      "div#share-dialog input[name=include_coords]"
+    )[0].checked;
+    settings.share_compression = $<HTMLSelectElement>(
+      "div#share-dialog select[name=share_compression]"
+    )[0].value;
+    settings.save();
+    void this.updateShareLink();
   }
   onShareClose() {
     $("#share-dialog").removeClass("is-active");
@@ -1825,7 +1616,8 @@ class IDE {
     query_umap = query_umap.replace(/\n\s*/g, "");
     // replace bbox with south west north east
     query_umap = query_umap.replace(
-      new RegExp(shortcuts().bbox, "g"),
+      // the bbox shortcut is expanded to a string, unlike the async ones
+      new RegExp(shortcuts().bbox as string, "g"),
       "{south},{west},{north},{east}"
     );
     $("#export-text_umap .format").html(i18n.t("export.format_text_umap"));
@@ -1912,34 +1704,13 @@ class IDE {
           generator: configs.appname,
           copyright: overpass.copyright,
           timestamp: overpass.timestamp,
-          features: geojson.features.map(
-            (feature): GeoJSON.Feature => ({
-              type: "Feature",
-              properties: feature.properties,
-              geometry: feature.geometry
-            })
-          ) // makes deep copy
+          features: geojson.features.map((feature): GeoJSON.Feature => ({
+            type: "Feature",
+            id: `${feature.properties.type}/${feature.properties.id}`,
+            properties: flattenProperties(feature.properties),
+            geometry: feature.geometry
+          })) // makes deep copy
         };
-        gJ.features.forEach((f) => {
-          const p = f.properties;
-          f.id = `${p.type}/${p.id}`;
-          f.properties = {
-            "@id": f.id
-          };
-          // escapes tags beginning with an @ with another @
-          for (const m in p.tags || {})
-            f.properties[m.replace(/^@/, "@@")] = p.tags[m];
-          for (const m in p.meta || {}) f.properties[`@${m}`] = p.meta[m];
-          // expose internal properties:
-          // * tainted: indicates that the feature's geometry is incomplete
-          if (p.tainted) f.properties["@tainted"] = p.tainted;
-          // * geometry: indicates that the feature's geometry is approximated via the Overpass geometry types "center" or "bounds"
-          if (p.geometry) f.properties["@geometry"] = p.geometry;
-          // expose relation membership (complex data type)
-          if (p.relations && p.relations.length > 0)
-            f.properties["@relations"] = p.relations;
-          // todo: expose way membership for nodes?
-        });
         geoJSON_str = JSON.stringify(gJ, undefined, 2);
       }
       return geoJSON_str;
@@ -2106,6 +1877,8 @@ class IDE {
       geojson = geojson && JSON.parse(constructGeojsonString(geojson));
       if (!geojson) return i18n.t("export.KML.no_data");
       else {
+        for (const feature of geojson.features)
+          feature.properties = stringifyNestedProperties(feature.properties);
         return tokml(geojson, {
           documentName: "overpass-turbo.eu export",
           documentDescription:
@@ -2262,7 +2035,7 @@ class IDE {
 
     // OSM editors
     // first check for possible mistakes in query.
-    const validEditorQuery = Autorepair.detect.editors(
+    const validEditorQuery = Autorepair.isEditorCompatible(
       this.getRawQuery(),
       this.getQueryLang()
     );
@@ -2347,7 +2120,7 @@ class IDE {
           }
         }
         // first check for possible mistakes in query.
-        const valid = Autorepair.detect.editors(
+        const valid = Autorepair.isEditorCompatible(
           this.getRawQuery(),
           this.getQueryLang()
         );
@@ -2385,8 +2158,24 @@ class IDE {
           return false;
         }
       });
+    // image export options
+    $<HTMLInputElement>(
+      "#export-dialog input[name=export_image_scale]"
+    )[0].checked = settings.export_image_scale;
+    $<HTMLInputElement>(
+      "#export-dialog input[name=export_image_attribution]"
+    )[0].checked = settings.export_image_attribution;
     // open the export dialog
     $("#export-dialog").addClass("is-active");
+  }
+  onExportImageOptionsChange() {
+    settings.export_image_scale = $<HTMLInputElement>(
+      "#export-dialog input[name=export_image_scale]"
+    )[0].checked;
+    settings.export_image_attribution = $<HTMLInputElement>(
+      "#export-dialog input[name=export_image_attribution]"
+    )[0].checked;
+    settings.save();
   }
   onExportDownloadClose() {
     $("#export-download-dialog").removeClass("is-active");
@@ -2403,7 +2192,7 @@ class IDE {
     // hide map controlls in this step :/
     // todo: also hide popups?
     this.waiter.addInfo("prepare map");
-    $("#map .leaflet-control-container .leaflet-top").hide();
+    $("#map .leaflet-top, #map .leaflet-geosearch-bar").hide();
     $("#data_stats").hide();
     if (settings.export_image_attribution)
       this.map.addControl(this.attribControl);
@@ -2421,7 +2210,7 @@ class IDE {
       this.map.removeControl(this.attribControl);
     if (!settings.export_image_scale) this.map.addControl(this.scaleControl);
     if (settings.show_data_stats) $("#data_stats").show();
-    $("#map .leaflet-control-container .leaflet-top").show();
+    $("#map .leaflet-top, #map .leaflet-geosearch-bar").show();
     this.waiter.addInfo("rendering map data");
     // 2. render overlay data onto canvas
     canvas.id = "render_canvas";
@@ -2429,11 +2218,9 @@ class IDE {
     // get geometry for svg rendering
     const height = $("#map .leaflet-overlay-pane svg").height();
     const width = $("#map .leaflet-overlay-pane svg").width();
-    const tmp = $("#map .leaflet-map-pane")[0].style.cssText.match(
-      /.*?(-?\d+)px.*?(-?\d+)px.*/
+    const {x: offsetX, y: offsetY} = L.DomUtil.getPosition(
+      this.map.getPane("mapPane")
     );
-    const offsetX = +tmp[1];
-    const offsetY = +tmp[2];
     const svg = $("#map .leaflet-overlay-pane").html();
     if (svg.length > 0) {
       const v = await Canvg.from(ctx, svg, {
@@ -2635,16 +2422,24 @@ class IDE {
     $("#styler-dialog").removeClass("is-active");
   }
   onSettingsClick() {
-    $<HTMLInputElement>("#settings-dialog input[name=ui_language]")[0].value =
-      settings.ui_language;
     const lngDescs = i18n.getSupportedLanguagesDescriptions();
-    make_combobox(
-      $("#settings-dialog input[name=ui_language]"),
-      ["auto"].concat(i18n.getSupportedLanguages()).map((lng) => ({
-        value: lng,
-        label: lng == "auto" ? "auto" : `${lng} - ${lngDescs[lng]}`
-      }))
+    const ui_language = $<HTMLSelectElement>(
+      "#settings-dialog select[name=ui_language]"
+    )[0];
+    ui_language.replaceChildren(
+      ...["auto"].concat(i18n.getSupportedLanguages()).map((lng) => {
+        const option = document.createElement("option");
+        option.value = lng;
+        option.text = lng == "auto" ? "auto" : `${lng} - ${lngDescs[lng]}`;
+        return option;
+      })
     );
+    ui_language.value = settings.ui_language;
+    if (!ui_language.value) {
+      // the stored language is not among the supported ones (any more), which
+      // would leave the select without a selection and save an empty value
+      ui_language.value = "auto";
+    }
     $<HTMLSelectElement>("#settings-dialog select[name=theme]")[0].value =
       settings.theme;
     $<HTMLInputElement>("#settings-dialog input[name=server]")[0].value =
@@ -2715,24 +2510,11 @@ class IDE {
     )[0].checked = settings.use_rich_editor;
     $<HTMLInputElement>("#settings-dialog input[name=editor_width]")[0].value =
       settings.editor_width;
-    $<HTMLInputElement>(
-      "#settings-dialog input[name=direct_open]"
-    )[0].checked = settings.direct_open;
+    $<HTMLInputElement>("#settings-dialog input[name=direct_open]")[0].checked =
+      settings.direct_open;
     $<HTMLInputElement>(
       "#settings-dialog input[name=hide_on_edit]"
     )[0].checked = settings.hide_on_edit;
-    // sharing options
-    $<HTMLInputElement>(
-      "#settings-dialog input[name=share_include_pos]"
-    )[0].checked = settings.share_include_pos;
-    $<HTMLInputElement>(
-      "#settings-dialog input[name=share_compression]"
-    )[0].value = settings.share_compression;
-    make_combobox($("#settings-dialog input[name=share_compression]"), [
-      "auto",
-      "on",
-      "off"
-    ]);
     // map settings
     $<HTMLInputElement>("#settings-dialog input[name=tile_server]")[0].value =
       settings.tile_server;
@@ -2763,24 +2545,17 @@ class IDE {
     $<HTMLSelectElement>(
       "#settings-dialog select[name=editor_preference]"
     )[0].value = settings.editor_preference;
-    // export settings
-    $<HTMLInputElement>(
-      "#settings-dialog input[name=export_image_scale]"
-    )[0].checked = settings.export_image_scale;
-    $<HTMLInputElement>(
-      "#settings-dialog input[name=export_image_attribution]"
-    )[0].checked = settings.export_image_attribution;
     // open dialog
     $("#settings-dialog").addClass("is-active");
   }
   onSettingsSave() {
     // save settings
-    const new_ui_language = $<HTMLInputElement>(
-      "#settings-dialog input[name=ui_language]"
+    const new_ui_language = $<HTMLSelectElement>(
+      "#settings-dialog select[name=ui_language]"
     )[0].value;
     // reload ui if language has been changed
     if (settings.ui_language != new_ui_language) {
-      i18n.translate(new_ui_language);
+      void i18n.translate(new_ui_language);
       ffs_invalidateCache();
     }
     settings.ui_language = new_ui_language;
@@ -2821,12 +2596,6 @@ class IDE {
     settings.hide_on_edit = $<HTMLInputElement>(
       "#settings-dialog input[name=hide_on_edit]"
     )[0].checked;
-    settings.share_include_pos = $<HTMLInputElement>(
-      "#settings-dialog input[name=share_include_pos]"
-    )[0].checked;
-    settings.share_compression = $<HTMLInputElement>(
-      "#settings-dialog input[name=share_compression]"
-    )[0].value;
     const prev_tile_server = settings.tile_server;
     settings.tile_server = $<HTMLInputElement>(
       "#settings-dialog input[name=tile_server]"
@@ -2865,12 +2634,6 @@ class IDE {
       "#settings-dialog select[name=editor_preference]"
     )[0].value;
     $(".crosshairs").toggle(settings.enable_crosshairs); // show/hide crosshairs
-    settings.export_image_scale = $<HTMLInputElement>(
-      "#settings-dialog input[name=export_image_scale]"
-    )[0].checked;
-    settings.export_image_attribution = $<HTMLInputElement>(
-      "#settings-dialog input[name=export_image_attribution]"
-    )[0].checked;
     settings.save();
     $("#settings-dialog").removeClass("is-active");
   }
@@ -2878,7 +2641,7 @@ class IDE {
     $("#settings-dialog").removeClass("is-active");
   }
   onSettingsReset() {
-    if (!window.confirm("Reset?")) return;
+    if (!window.confirm(i18n.t("settings.reset_confirm"))) return;
     settings.reset();
     location.reload();
   }
@@ -3031,7 +2794,7 @@ class IDE {
     if (typeof overpass.osmLayer != "undefined")
       this.map.removeLayer(overpass.osmLayer);
     await this.getQuery();
-    overpass.rerender(this.mapcss);
+    await overpass.rerender(this.mapcss);
   }
   async update_ffs_query(s?: string): Promise<void> {
     const search = s || String($("#ffs-dialog input[type=search]").val() ?? "");
@@ -3058,3 +2821,41 @@ class IDE {
 const ide = new IDE();
 
 export default ide;
+
+/* KML ExtendedData values can only be text, so nested values such as
+ * `@relations` are written as JSON instead of "[object Object]". */
+export function stringifyNestedProperties(
+  p: GeoJSON.GeoJsonProperties
+): GeoJSON.GeoJsonProperties {
+  if (!p) return p;
+  const result = {};
+  for (const k in p)
+    result[k] =
+      p[k] !== null && typeof p[k] === "object" ? JSON.stringify(p[k]) : p[k];
+  return result;
+}
+
+export function flattenProperties(
+  p: GeoJSON.GeoJsonProperties,
+  includeInternals: boolean = true
+): Record<string, string> {
+  if (!p.tags) return p;
+  const result = p.id
+    ? {
+        "@id": p.type ? `${p.type}/${p.id}` : p.id
+      }
+    : {};
+  // escapes tags beginning with an @ with another @
+  for (const m in p.tags || {}) result[m.replace(/^@/, "@@")] = p.tags[m];
+  for (const m in p.meta || {}) result[`@${m}`] = p.meta[m];
+  if (!includeInternals) return result;
+  // expose internal properties:
+  // * tainted: indicates that the feature's geometry is incomplete
+  if (p.tainted) result["@tainted"] = p.tainted;
+  // * geometry: indicates that the feature's geometry is approximated via the Overpass geometry types "center" or "bounds"
+  if (p.geometry) result["@geometry"] = p.geometry;
+  // expose relation membership (complex data type)
+  if (p.relations && p.relations.length > 0) result["@relations"] = p.relations;
+  // todo: expose way membership for nodes?
+  return result;
+}

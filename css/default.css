@@ -107,14 +107,6 @@ body {
   display: none;
 }
 
-.CodeMirror {
-  height: 100%;
-  line-height: 1.2em;
-}
-#editor .CodeMirror-scroll {
-  height: 100%;
-  overflow-x: auto;
-}
 #editor textarea {
   padding: 0;
   border: 0;
@@ -125,21 +117,149 @@ body {
 .monospace {
   font-family: monospace;
 }
-#data .CodeMirror-scroll {
+#table {
+  width: 100%;
   height: 100%;
-  overflow-x: auto;
+  position: absolute;
+  top: 0;
+  z-index: -1001;
+  background-color: var(--bulma-scheme-main);
+  /* Grid.js renders the search bar, the table and the pagination controls as
+     siblings. Let the grid fill the panel and let its wrapper - rather than
+     #table itself - do the scrolling, so that the search box and the
+     pagination controls stay put and the sticky header gets a scrollport that
+     is not the whole page. */
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
-.CodeMirror-linenumber {
-  color: var(--bulma-text-weak);
+#table .gridjs-container {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  padding: 0;
+  color: var(--bulma-text);
 }
-/* let the CodeMirror themes blend into the surrounding panels */
-.CodeMirror.cm-s-default,
-.CodeMirror.cm-s-nord,
-.cm-s-nord .CodeMirror-gutters {
+#table .gridjs-wrapper {
+  flex: 1 1 auto;
+  min-height: 0;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+}
+#table table.gridjs-table {
+  width: 100%;
+  font-size: 12px;
+  font-family: monospace;
+}
+#table th.gridjs-th,
+#table td.gridjs-td {
+  border: 1px solid var(--bulma-border);
+  padding: 4px 8px;
+  text-align: left;
+  max-width: 300px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#table th.gridjs-th {
+  background-color: var(--bulma-background-active);
+  color: var(--bulma-text-strong);
+  font-weight: bold;
+  padding-top: 6px;
+  padding-bottom: 2px;
+  height: 32px;
+}
+#table th.gridjs-th-sort:hover {
+  background-color: var(--bulma-scheme-main-ter);
+}
+#table th.gridjs-th .gridjs-th-content {
+  width: calc(100% + 1px);
+  font-size: 90%;
+  margin-left: -2px;
+}
+#table th.gridjs-th button.gridjs-sort {
+  position: absolute;
+  right: 0;
+  top: -2px;
+  background-position-y: center;
+  background-size: 9px auto;
+}
+/* Grid.js paints the cells themselves, so the row's own background would be
+   hidden underneath them. */
+#table tr.gridjs-tr:hover td.gridjs-td {
+  background-color: var(--bulma-background-hover);
+}
+#table .gridjs-tbody,
+#table td.gridjs-td {
   background-color: var(--bulma-scheme-main);
 }
-.CodeMirror-lines {
-  padding: 20px 12px 12px;
+/* the marker shown instead of a cell that has no value */
+#table .table-null {
+  color: var(--bulma-text-weak);
+  font-style: italic;
+}
+/* the "no matching records" / loading row */
+#table td.gridjs-message {
+  text-align: center;
+  color: var(--bulma-text-weak);
+}
+#table .table-message {
+  padding: 12px;
+  color: var(--bulma-text-weak);
+}
+#table .gridjs-head {
+  padding: 6px 8px;
+}
+#table input.gridjs-input {
+  padding: 4px 8px;
+  font-size: 12px;
+  font-family: monospace;
+  color: var(--bulma-text);
+  background-color: var(--bulma-scheme-main);
+  border-color: var(--bulma-border);
+}
+#table .gridjs-footer {
+  padding: 4px 8px;
+  border-top: 1px solid var(--bulma-border);
+  border-radius: 0;
+  background-color: var(--bulma-scheme-main);
+  box-shadow: none;
+}
+#table .gridjs-pagination {
+  color: var(--bulma-text);
+  font-size: 12px;
+  font-family: monospace;
+}
+#table .gridjs-pagination .gridjs-pages button {
+  padding: 2px 10px;
+  font-size: 12px;
+  font-family: monospace;
+  color: var(--bulma-text);
+  background-color: var(--bulma-scheme-main);
+  border-color: var(--bulma-border);
+}
+#table .gridjs-pagination .gridjs-pages button:hover:not([disabled]) {
+  background-color: var(--bulma-background-hover);
+  color: var(--bulma-text-strong);
+}
+#table .gridjs-pagination .gridjs-pages button.gridjs-currentPage {
+  background-color: var(--bulma-background-active);
+  color: var(--bulma-text-strong);
+  font-weight: bold;
+}
+#table .gridjs-pagination .gridjs-pages button[disabled] {
+  color: var(--bulma-text-weak);
+}
+#table .gridjs-loading-bar {
+  background-color: var(--bulma-scheme-main);
+}
+/* Grid.js draws its sort arrows as dark grey images, which disappear on a
+   dark header row. */
+:root[data-theme="dark"] #table button.gridjs-sort {
+  filter: invert(1);
 }
 
 /* Links */
@@ -148,7 +268,7 @@ a {
 }
 a.external::after {
   content: "\F35D";
-  font-family: "Font Awesome 5 Free";
+  font-family: "Font Awesome 7 Free";
   font-weight: 900;
   color: var(--bulma-text);
   margin-left: 0.4em;
@@ -204,14 +324,23 @@ input[type="checkbox"] {
   opacity: 0.5;
   cursor: default;
 }
-.leaflet-container .leaflet-control-search {
-  opacity: 0.8;
-  margin-left: 6px;
+.leaflet-container .leaflet-geosearch-bar {
+  --geosearch-background: var(--bulma-scheme-main);
+  --geosearch-text: var(--bulma-text);
+  --geosearch-strong: var(--bulma-text-strong);
+  --geosearch-border: var(--bulma-border);
+  --geosearch-hover: var(--bulma-background);
+  --geosearch-button-hover: var(--bulma-background);
+  color-scheme: inherit;
+  position: absolute;
+  top: 0;
+  right: 10px;
   width: 32rem;
+  max-width: calc(100% - 60px);
+  opacity: 0.8;
 }
-.leaflet-container .leaflet-control-search .input {
-  box-shadow: 0 1px 5px rgba(0, 0, 0, 0.65);
-  border-radius: 4px;
+.leaflet-container .leaflet-geosearch-bar:focus-within {
+  opacity: 1;
 }
 .leaflet-container .leaflet-control-zoom a,
 .leaflet-container .leaflet-control-buttons a {
@@ -287,6 +416,11 @@ a.ui-button:active,
 
 .errorline {
   background: var(--bulma-danger-light) !important;
+}
+:root[data-theme="dark"] {
+  .errorline {
+    background: var(--bulma-danger-dark) !important;
+  }
 }
 
 .cm-mustache {
@@ -445,8 +579,7 @@ kbd {
    they are. */
 .leaflet-bar a,
 .leaflet-bar a:hover,
-.leaflet-touch .leaflet-control-layers,
-.leaflet-touch .leaflet-bar {
+.leaflet-bar {
   background-color: var(--bulma-scheme-main);
   color: var(--bulma-text-strong);
   border-bottom-color: var(--bulma-border);

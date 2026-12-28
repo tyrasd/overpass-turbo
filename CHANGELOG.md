@@ -2,6 +2,17 @@
 
 These changes are live on the development instance at <https://tyrasd.github.io/overpass-turbo/>, but are not yet part of a stable release and are not deployed to <https://overpass-turbo.eu/>.
 
+## 2026-11-17
+
+- Format element id's as links in table view ([#871](https://github.com/tyrasd/overpass-turbo/issues/871))
+- Render at most 100 columns in table view, fixing very sluggish loading when there are an extreme number of tag keys present in the result
+- Fix crash when there are geojson layers and small-features-as-poi enabled ([#872](https://github.com/tyrasd/overpass-turbo/issues/872))
+- Make error highlighting work in dark mode ([#875](https://github.com/tyrasd/overpass-turbo/pull/875))
+- Fix a crash that can cause the pagination not work in table view
+
+## 2026-10-25
+
+- Add possibility to view result data in form of a table ([#851](https://github.com/tyrasd/overpass-turbo/pull/851))
 - Add support for Postpass / PostGIS SQL backends: `{{data:sql}}` as the query format signifier, SQL syntax highlighting, detection of GeoJSON and other JSON responses, and handling of backend error messages ([#788](https://github.com/tyrasd/overpass-turbo/issues/788))
 - Add a light/dark/auto theme setting, including dark mode styling for jQuery UI buttons and icons
 - Make favicon adaptive to light/dark color-scheme ([#780](https://github.com/tyrasd/overpass-turbo/issues/780))
@@ -21,11 +32,18 @@ These changes are live on the development instance at <https://tyrasd.github.io/
 - Remove duplicate overpass-api.de entry from the suggested servers
 - Remove overpass.openstreetmap.ru instance ([#816](https://github.com/tyrasd/overpass-turbo/issues/816))
 - Update link for overpass.private.coffee instance
+- Lay the settings dialog out as a horizontal form, with every label in a left-hand column and short names for the checkboxes ([#858](https://github.com/tyrasd/overpass-turbo/pull/858))
+- Move the image scale and attribution options into the export dialog, and the map-state and compression options into the share dialog, next to the links they affect ([#858](https://github.com/tyrasd/overpass-turbo/pull/858))
+- Remember whether a share link includes the map state, instead of resetting the choice each time ([#858](https://github.com/tyrasd/overpass-turbo/pull/858))
+- Pick the UI language from a select instead of a free-text combobox, so typos can no longer fall back to the default unnoticed ([#858](https://github.com/tyrasd/overpass-turbo/pull/858))
 - Try to render results even if parsing fails for some reason
+- Render the table view with [Grid.js](https://gridjs.io/), which adds sortable columns, a row filter and pagination to large result sets
 - Fix freeze for certain URLs in tags ([#747](https://github.com/tyrasd/overpass-turbo/issues/747))
 - Fix selection of combobox in autostyler dialog
 - Fix missing `attribution` control object, which is required for PNG export ([#813](https://github.com/tyrasd/overpass-turbo/issues/813))
 - Fix "L is not defined" in production build
+- Rewrite the MapCSS style parser as ES6 classes, keeping selector matching, property assignment and style merging as they were ([#857](https://github.com/tyrasd/overpass-turbo/pull/857))
+- Type-check the whole codebase, on TypeScript 6 with `strict` enabled, and check it in CI ([#857](https://github.com/tyrasd/overpass-turbo/pull/857))
 
 ## 2024-11-03
 

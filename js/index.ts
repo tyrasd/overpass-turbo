@@ -3,26 +3,15 @@ import "jquery-ui/dist/jquery-ui";
 import "leaflet";
 
 import "./leaflet.polylineoffset";
-import "leaflet.locationfilter";
-import "codemirror/lib/codemirror";
-import "codemirror/mode/javascript/javascript";
-import "codemirror/mode/xml/xml";
-import "codemirror/mode/clike/clike";
-import "codemirror/mode/css/css";
-import "codemirror/mode/sql/sql";
-import "codemirror/addon/mode/multiplex";
-import "codemirror/addon/edit/closetag";
-import "codemirror/addon/edit/matchbrackets";
 import "html2canvas";
 
 // include the CSS files
-import "codemirror/lib/codemirror.css";
-import "codemirror/theme/nord.css";
 import "leaflet/dist/leaflet.css";
-import "leaflet.locationfilter/src/locationfilter.css";
+import "leaflet-geosearch/dist/geosearch.css";
 import "jquery-ui/dist/themes/base/jquery-ui.css";
 import "@fortawesome/fontawesome-free/css/all.css";
 import "bulma/css/bulma.css";
+import "gridjs/dist/theme/mermaid.css";
 import "../css/default.css";
 import "../css/compact.css";
 // initialize ide on document ready
