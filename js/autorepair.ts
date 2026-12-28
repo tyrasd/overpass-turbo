@@ -1,6 +1,7 @@
 // query autorepair module
 import $ from "jquery";
 
+import {formatHTML} from "./html";
 import {Base64} from "./misc";
 import type {QueryLang} from "./overpass";
 
@@ -82,20 +83,10 @@ export default class Autorepair {
         q.match(/(\n?[^\S\n]*<print[\s\S]*?(\/>|<\/print>))/g) || [];
       for (let i = 0; i < prints.length; i++) {
         const ws = prints[i].match(/^\n?(\s*)/)[1]; // amount of whitespace in front of each print statement
-        const from = $("print", $.parseXML(prints[i])).attr("from");
-        let add1, add2, add3;
-        if (from) {
-          add1 = ` into="${from}"`;
-          add2 = ` set="${from}"`;
-          add3 = ` from="${from}"`;
-        } else {
-          add1 = "";
-          add2 = "";
-          add3 = "";
-        }
+        const from = $("print", $.parseXML(prints[i])).attr("from") || null;
         q = q.replace(
           prints[i],
-          `\n${ws}<!-- added by auto repair -->\n${ws}<union${add1}>\n${ws}  <item${add2}/>\n${ws}  <recurse${add3} type="${type}"/>\n${ws}</union>\n${ws}<!-- end of auto repair --><autorepair>${i}</autorepair>`
+          formatHTML`\n${ws}<!-- added by auto repair -->\n${ws}<union${{into: from}}>\n${ws}  <item${{set: from}}/>\n${ws}  <recurse${{from, type}}/>\n${ws}</union>\n${ws}<!-- end of auto repair --><autorepair>${i}</autorepair>`
         );
       }
       for (let i = 0; i < prints.length; i++)
@@ -148,7 +139,7 @@ export default class Autorepair {
           if (!out_set) {
             add = '<union><item/><recurse type="down"/></union>';
           } else {
-            add = `<union into="${out_set}"><item set="${out_set}"/><recurse from="${out_set}" type="down"/></union>`;
+            add = formatHTML`<union into="${out_set}"><item set="${out_set}"/><recurse from="${out_set}" type="down"/></union>`;
           }
           repaired = true;
         }
