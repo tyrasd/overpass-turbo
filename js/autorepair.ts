@@ -13,11 +13,12 @@ const opaqueQL =
 
 /**
  * An OverpassQL output statement such as `.foo out body;`: the whitespace in
- * front of it, the name of its input set (if any) and its parameters. Words
- * which merely contain "out", like the set `.routes`, are not matched.
+ * front of it, the name of its input set (if any), what separates the two
+ * (whitespace and masked comments) and its parameters. Words which merely
+ * contain "out", like the set `.routes`, are not matched.
  */
 const outStatementQL =
-  /(\n?[^\S\n]*)(?:\.([^\s.:;(){}]+)\s+)?\bout\b([^:;"\]]*);/g;
+  /(\n?[^\S\n]*)(?:\.([^\s.:;(){}]+)((?:\s|\/\*[^*]*\*\/)+))?\bout\b([^:;"\]]*);/g;
 
 /**
  * Repairs obvious mistakes in a query, such as a missing recurse statement or
@@ -167,7 +168,7 @@ export default class Autorepair {
           "$1xml$3/*fixed by auto repair*/"
         );
       // 2. fix print statements: non meta output, overpass geometries
-      q = q.replace(outStatementQL, (print, ws, from, options) => {
+      q = q.replace(outStatementQL, (print, ws, from, separator, options) => {
         let new_options = options;
         let recurse = "";
         // non meta output
@@ -182,7 +183,7 @@ export default class Autorepair {
           recurse = from ? `(.${from};.${from} >;)->.${from}; ` : "(._;>;); ";
         }
         if (new_options == options) return print;
-        const set = from ? `.${from} ` : "";
+        const set = from ? `.${from}${separator}` : "";
         return `${ws}${recurse}${set}out${new_options};/*fixed by auto repair*/`;
       });
     }
@@ -227,7 +228,7 @@ export default class Autorepair {
     if (out && out[1] != "xml") return false;
     const prints = Array.from(
       q.matchAll(outStatementQL),
-      ([, , , options]) => options
+      ([, , , , options]) => options
     );
     if (
       prints.some(

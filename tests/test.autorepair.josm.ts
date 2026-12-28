@@ -205,6 +205,11 @@ describe("ide.autorepair.josm", () => {
         outp: "(.foo;.foo >;)->.foo; .foo out meta;/*fixed by auto repair*/"
       },
       {
+        // comment between the input set and the output statement
+        inp: ".foo // bar\nout meta geom;",
+        outp: "(.foo;.foo >;)->.foo; .foo // bar\nout meta;/*fixed by auto repair*/"
+      },
+      {
         // stuff in comment before out statement
         inp: "//asd fasd;\nout meta geom;",
         outp: "//asd fasd;\n(._;>;); out meta;/*fixed by auto repair*/"

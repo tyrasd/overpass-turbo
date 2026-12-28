@@ -78,6 +78,11 @@ describe("ide.autorepair.recurse", () => {
         outp: "foreach.a(\n  /*added by auto repair*/\n  (._;>;);\n  /*end of auto repair*/\n  out;\n);"
       },
       {
+        // comment between the input set and the output statement
+        inp: ".foo /* bar */ out;",
+        outp: "/*added by auto repair*/(.foo;.foo >;)->.foo;/*end of auto repair*/.foo /* bar */ out;"
+      },
+      {
         // strings which look like a comment, or like a replacement pattern
         inp: "way[website~'^https://example.com/$']({{bbox}});out;",
         outp: "way[website~'^https://example.com/$']({{bbox}});/*added by auto repair*/(._;>;);/*end of auto repair*/out;"
