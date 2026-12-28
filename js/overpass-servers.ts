@@ -39,6 +39,19 @@ export interface OverpassInstance {
   usagePolicy?: string;
 }
 
+/**
+ * Whether the (possibly relative) url of a server uses http(s), as opposed to
+ * e.g. `javascript:`.
+ */
+export function isHttpUrl(url: string | undefined): boolean {
+  if (!url) return false;
+  try {
+    return /^https?:$/.test(new URL(url, location.href).protocol);
+  } catch {
+    return false;
+  }
+}
+
 /** parses the instance tables out of the raw wikitext of the Overpass API page */
 export function parseInstances(wikitext: string): OverpassInstance[] {
   const instances = new Map<string, OverpassInstance>();

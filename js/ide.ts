@@ -34,7 +34,11 @@ import LocationFilter from "./leaflet.locationfilter";
 import {Base64, lzw_encode, lzw_decode} from "./misc";
 import OsmNamesProvider from "./osmnames";
 import overpass, {type QueryLang} from "./overpass";
-import {fetchInstances, type OverpassInstance} from "./overpass-servers";
+import {
+  fetchInstances,
+  isHttpUrl,
+  type OverpassInstance
+} from "./overpass-servers";
 import {editInJosm} from "./popup";
 import Query from "./query";
 import settings from "./settings";
@@ -1153,6 +1157,16 @@ class IDE {
     if (q.match(/^</)) return "xml";
     else return "OverpassQL";
   }
+  /** the server the current query is sent to, see {@link getQuery} */
+  getServer(): string {
+    const {mode, options} = this.data_source ?? {};
+    const candidates = [
+      mode == "sql" || mode == "overpass" ? options.server : undefined,
+      settings.server
+    ];
+    // links can set the server, which in turn becomes part of other links
+    return candidates.find(isHttpUrl) ?? configs.defaultServer;
+  }
   /* this is for repairing obvious mistakes in the query, such as missing recurse statements */
   repairQuery(repair: "no visible data" | "xml+metadata"): void {
     // - preparations -
@@ -1514,12 +1528,7 @@ class IDE {
     const baseurl = `${location.protocol}//${location.host}${
       location.pathname.match(/.*\//)[0]
     }`;
-    const server =
-      this.data_source &&
-      this.data_source.options.server &&
-      (this.data_source.mode == "sql" || this.data_source.mode == "overpass")
-        ? this.data_source.options.server
-        : settings.server;
+    const server = this.getServer();
     let queryWithMapCSS = query;
     if (this.queryParser.hasStatement("style"))
       queryWithMapCSS += `{{style: ${this.queryParser.getStatement(
@@ -2779,12 +2788,7 @@ class IDE {
       }
     }
     const query_lang = this.getQueryLang();
-    const server =
-      this.data_source &&
-      this.data_source.options.server &&
-      (this.data_source.mode == "sql" || this.data_source.mode == "overpass")
-        ? this.data_source.options.server
-        : settings.server;
+    const server = this.getServer();
 
     overpass.run_query(
       query,

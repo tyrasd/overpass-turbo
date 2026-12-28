@@ -1,7 +1,9 @@
 import * as L from "leaflet";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 
+import configs from "../js/configs";
 import ide from "../js/ide";
+import settings from "../js/settings";
 
 describe("ide.query", () => {
   let orig_codeEditor, orig_map;
@@ -134,5 +136,32 @@ describe("ide.query", () => {
       ide.codeEditor.getValue = () => example.inp;
       await expect(ide.getQuery()).resolves.toBe(example.outp);
     }
+  });
+  // {{data:…,server=…}}
+  it("only accepts http(s) servers", async () => {
+    const setServer = async (server: string) => {
+      ide.codeEditor.getValue = () => `{{data:overpass,server=${server}}}`;
+      await ide.getQuery();
+      return ide.getServer();
+    };
+    settings.server = "https://default.example/api/";
+    for (const server of [
+      "https://example.com/api/",
+      "http://localhost/api/",
+      "//example.com/api/",
+      "/api/"
+    ])
+      expect(await setServer(server)).toBe(server);
+    for (const server of [
+      "javascript:alert(1)//",
+      " JavaScript:alert(1)//",
+      "java\tscript:alert(1)//",
+      "data:text/html,x"
+    ])
+      expect(await setServer(server)).toBe(settings.server);
+    settings.server = "javascript:alert(1)//";
+    expect(await setServer("javascript:alert(2)//")).toBe(
+      configs.defaultServer
+    );
   });
 });
