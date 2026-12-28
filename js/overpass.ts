@@ -4,7 +4,7 @@ import * as L from "leaflet";
 
 import configs from "./configs";
 import L_GeoJsonNoVanish, {type RenderMode} from "./GeoJsonNoVanish";
-import {htmlentities} from "./html";
+import {formatHTML, htmlentities, sanitizeHTML} from "./html";
 import {HttpError, request} from "./httpRequest";
 import i18n from "./i18n";
 import {RuleSet, TextStyle} from "./jsmapcss";
@@ -261,13 +261,13 @@ class Overpass {
                   /open64: 0 Success \/osm3s_v\d+\.\d+\.\d+_osm_base (\w+::)*\w+\./,
                   "[…]"
                 );
+                // keep the formatting, but no scripts: links can set the server
+                errmsg = sanitizeHTML(errmsg);
               }
               if (typeof data == "object" && response.xml)
-                errmsg = `<p>${$("remark", data).html().trim()}</p>`;
+                errmsg = formatHTML`<p>${$("remark", data).text().trim()}</p>`;
               if (typeof data == "object" && data.remark)
-                errmsg = `<p>${$("<div/>")
-                  .text(data.remark.trim())
-                  .html()}</p>`;
+                errmsg = formatHTML`<p>${String(data.remark).trim()}</p>`;
               console.log("Overpass API error", fullerrmsg || errmsg); // write (full) error message to console for easier debugging
               overpass.fire("onQueryError", errmsg);
               data_mode = "error";
@@ -412,7 +412,7 @@ class Overpass {
               userMapCSS = "";
               overpass.fire(
                 "onStyleError",
-                `<p>${e instanceof Error ? e.message : e}</p>`
+                formatHTML`<p>${e instanceof Error ? e.message : String(e)}</p>`
               );
             }
             const mapcss = new RuleSet();
@@ -865,14 +865,14 @@ class Overpass {
       let errmsg = "";
       if (error instanceof HttpError) {
         overpass.resultText = error.body;
-        errmsg += `<p>${i18n
+        errmsg += formatHTML`<p>${i18n
           .t("waiter.error_code")
-          .replace("{{textStatus}}", htmlentities(error.statusText))} (${
+          .replace("{{textStatus}}", () => error.statusText)} (${
           error.status
         })</p>`;
       } else {
         // the request didn't yield a response at all
-        errmsg += `<p>${i18n.t("waiter.request_rejected")}</p>`;
+        errmsg += formatHTML`<p>${i18n.t("waiter.request_rejected")}</p>`;
       }
       overpass.fire("onAjaxError", errmsg);
       // closing wait spinner

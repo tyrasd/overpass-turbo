@@ -70,3 +70,42 @@ function formatValue(value: AttributeValue | RawHTML | Attributes): string {
     )
     .join("");
 }
+
+const formattingTags = new Set(
+  "a,b,blockquote,br,center,code,dd,div,dl,dt,em,h1,h2,h3,h4,h5,h6,hr,i,li,ol,p,pre,small,span,strong,sub,sup,table,tbody,td,th,thead,tr,tt,u,ul".split(
+    ","
+  )
+);
+const droppedTags = "script,style,title,template,noscript,iframe,object";
+
+/**
+ * Keeps the formatting of html from other sources, such as an error page, but
+ * drops everything active: scripts, event handlers, images, forms, …
+ */
+export function sanitizeHTML(html: string): string {
+  // scripts are not run, and images not loaded in a parsed document
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  doc.querySelectorAll(droppedTags).forEach((e) => e.remove());
+  return sanitizeChildren(doc.body);
+}
+
+function sanitizeChildren(parent: Node): string {
+  return Array.from(parent.childNodes, (node) => {
+    if (node.nodeType === Node.TEXT_NODE)
+      return formatHTML`${node.textContent}`;
+    if (!(node instanceof Element)) return "";
+    const children = sanitizeChildren(node);
+    const tag = node.localName;
+    if (!formattingTags.has(tag)) return children;
+    const color = (node as HTMLElement).style?.color;
+    const href = tag === "a" ? node.getAttribute("href") : null;
+    const attributes = {
+      style: color ? `color: ${color}` : null,
+      href: /^(https?:)?\/\//i.test(href ?? "") ? href : null
+    };
+    const start = formatHTML`<${raw(tag)}${attributes}>`;
+    return tag === "br" || tag === "hr"
+      ? start
+      : `${start}${children}</${tag}>`;
+  }).join("");
+}
