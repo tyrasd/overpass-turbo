@@ -68,6 +68,11 @@ describe("ide.autorepair.recurse", () => {
         outp: "rel[route=bus]({{bbox}})->.routes;\nway(r.routes);\n/*added by auto repair*/\n(._;>;);\n/*end of auto repair*/\nout;"
       },
       {
+        // set named "out"
+        inp: "way({{bbox}})->.out;\n.out out;",
+        outp: "way({{bbox}})->.out;\n/*added by auto repair*/\n(.out;.out >;)->.out;\n/*end of auto repair*/\n.out out;"
+      },
+      {
         // shortcut containing "out"
         inp: "{{geocodeArea:South Africa}}->.searchArea;\nway[highway=motorway](area.searchArea);\nout;",
         outp: "{{geocodeArea:South Africa}}->.searchArea;\nway[highway=motorway](area.searchArea);\n/*added by auto repair*/\n(._;>;);\n/*end of auto repair*/\nout;"

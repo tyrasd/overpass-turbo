@@ -125,6 +125,11 @@ describe("ide.autorepair.josm", () => {
         outp: '/*bla*/\n[out:xml];\nway\n  ["amenity"]\n  ({{bbox}})\n->.foo;\n.foo out meta qt;/*fixed by auto repair*/'
       },
       {
+        // set named "out"
+        inp: "way({{bbox}})->.out;.out out;",
+        outp: "way({{bbox}})->.out;.out out meta;/*fixed by auto repair*/"
+      },
+      {
         inp: "{{geocodeArea:South Carolina}}->.searchArea;",
         outp: "{{geocodeArea:South Carolina}}->.searchArea;"
       }
@@ -279,6 +284,7 @@ describe("ide.autorepair.josm", () => {
       'rel[route=train]({{bbox}})[ref~"RB.*(61|72)"];out meta;',
       "rel[type=site]({{bbox}})->.routes;way(r.routes);out meta;",
       'way["junction"="roundabout"]({{bbox}})->.all;.all out meta;',
+      "way({{bbox}})->.out;.out out meta;",
       "{{geocodeArea:South Carolina}}->.a;way(area.a);out meta;",
       "/* out; */out meta;//out;"
     ];

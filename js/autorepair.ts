@@ -15,10 +15,10 @@ const opaqueQL =
  * An OverpassQL output statement such as `.foo out body;`: the whitespace in
  * front of it, the name of its input set (if any), what separates the two
  * (whitespace and masked comments) and its parameters. Words which merely
- * contain "out", like the set `.routes`, are not matched.
+ * contain "out", like the set `.routes`, and a set named `.out` are not matched.
  */
 const outStatementQL =
-  /(\n?[^\S\n]*)(?:\.([^\s.:;(){}]+)((?:\s|\/\*[^*]*\*\/)+))?\bout\b([^:;"\]]*);/g;
+  /(\n?[^\S\n]*)(?:\.([^\s.:;(){}]+)((?:\s|\/\*[^*]*\*\/)+))?(?<!\.)\bout\b([^:;"\]]*);/g;
 
 /**
  * Repairs obvious mistakes in a query, such as a missing recurse statement or
