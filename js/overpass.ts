@@ -5,12 +5,10 @@ import * as L from "leaflet";
 import configs from "./configs";
 import L_GeoJsonNoVanish, {type RenderMode} from "./GeoJsonNoVanish";
 import {HttpError, request} from "./httpRequest";
-import ide from "./ide";
 import {RuleSet, TextStyle} from "./jsmapcss";
 import {htmlentities, yieldToBrowser} from "./misc";
 import L_OSM4Leaflet from "./OSM4Leaflet";
 import {featurePopupContent} from "./popup";
-import L_PopupIcon from "./PopupIcon"; // eslint-disable-line @typescript-eslint/no-unused-vars
 import settings from "./settings";
 
 export type QueryLang = "xml" | "OverpassQL" | "SQL";
@@ -23,12 +21,7 @@ interface FeatureStyle extends L.PathOptions {
 declare module "leaflet" {
   interface Popup {
     /** the layer this popup was opened for */
-    layer?: Layer;
-  }
-  interface Tooltip {
-    /** internal; overridden below to apply a MapCSS text style to the tooltip */
-    _initLayout(): void;
-    _container: HTMLElement;
+    layer?: L.Layer;
   }
 }
 
@@ -131,11 +124,11 @@ class Overpass {
     }
     overpass.fire(
       "onProgress",
-      `calling ${ide.getQueryLang() === "SQL" ? "SQL Server" : "Overpass API interpreter"}`,
+      `calling ${query_lang === "SQL" ? "SQL Server" : "Overpass API interpreter"}`,
       (callback) => {
         // kill the query on abort
         overpass.ajax_request.abort();
-        if (ide.getQueryLang() === "SQL") return callback();
+        if (query_lang === "SQL") return callback();
         // try to abort Overpass API queries via kill_my_queries
         request(`${server}kill_my_queries`).then(
           () => callback(),
@@ -590,7 +583,7 @@ class Overpass {
                       p = get_property(styles, ["width"]);
                       if (p !== undefined) stl.weight = p;
                       p = get_property(styles, ["offset"]);
-                      if (p !== undefined) stl.dashOffset = String(-p); // MapCSS and PolylineOffset definitions use different signs
+                      if (p !== undefined) stl.offset = -p; // MapCSS and PolylineOffset definitions use different signs
                       p = get_property(styles, ["dashes"]);
                       if (p !== undefined) stl.dashArray = p.join(" ");
                       p = get_property(styles, ["render"]);
@@ -665,7 +658,8 @@ class Overpass {
                     (text && (text = feature.properties.tags[text]))
                   ) {
                     const tooltip = new L.Tooltip({
-                      direction: stl.text_position as L.Direction,
+                      direction:
+                        stl.text_position as L.TooltipOptions["direction"],
                       className: "text-tooltip",
                       permanent: true
                     });
@@ -681,16 +675,20 @@ class Overpass {
                   }
                   layer.on("click", function (e) {
                     const popup = featurePopupContent(feature);
-                    let latlng;
+                    const target = e.target as L.Layer & {
+                      getLatLng?(): L.LatLng;
+                      placeholder?: L.CircleMarker;
+                    };
+                    let latlng: L.LatLng;
                     // node-ish features (circles, markers, icons, placeholders)
-                    if (typeof e.target.getLatLng == "function")
-                      latlng = e.target.getLatLng();
+                    if (typeof target.getLatLng == "function")
+                      latlng = target.getLatLng();
                     // if there is a placeholder on a line, polygon or multipolygon
                     // then get the center instead of the position of the click
-                    else if (e.target.placeholder)
-                      latlng = e.target.placeholder._latlng;
+                    else if (target.placeholder)
+                      latlng = target.placeholder.getLatLng();
                     else latlng = e.latlng; // all other (lines, polygons, multipolygons)
-                    const p = L.popup({maxHeight: 600}, this)
+                    const p = new L.Popup({maxHeight: 600}, layer)
                       .setLatLng(latlng)
                       .setContent(popup);
                     p.layer = layer;

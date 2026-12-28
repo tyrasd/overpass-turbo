@@ -14,14 +14,12 @@ type PlaceholderFeature = GeoJSON.Feature & {is_placeholder?: boolean};
  * A layer rendered from a GeoJSON feature, plus the links this module hangs
  * off it to pair a feature with the point standing in for it.
  */
-interface FeatureLayer extends L.Layer {
+interface FeatureLayer extends L.Layer<L.PathOptions> {
   feature?: PlaceholderFeature;
   /** On a stand-in, the layer whose geometry it replaces. */
   obj?: FeatureLayer;
   /** On a replaced layer, the stand-in currently drawn for it. */
   placeholder?: FeatureLayer;
-  _tooltip?: L.Tooltip;
-  options: L.PathOptions;
   getBounds(): L.LatLngBounds;
   getCenter(): L.LatLng;
 }
@@ -37,9 +35,8 @@ interface Options extends L.GeoJSONOptions {
  * with a point, so that they do not vanish, and restores their real geometry
  * once zoomed in far enough.
  */
-class GeoJsonNoVanish extends L.GeoJSON {
+class GeoJsonNoVanish extends L.GeoJSON<Options> {
   threshold = 10;
-  declare options: Options;
 
   constructor(geojson, options: Options) {
     super(geojson, options);
@@ -49,12 +46,12 @@ class GeoJsonNoVanish extends L.GeoJSON {
     this._map = map;
     this.eachLayer(map.addLayer, map);
 
-    this._map.addEventListener("zoomend", this._onZoomEnd, this);
+    this._map.on("zoomend", this._onZoomEnd, this);
     this._onZoomEnd();
     return this;
   }
   override onRemove(map: L.Map): this {
-    this._map.removeEventListener("zoomend", this._onZoomEnd, this);
+    this._map.off("zoomend", this._onZoomEnd, this);
 
     this.eachLayer(map.removeLayer, map);
     this._map = null;

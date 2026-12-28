@@ -1,0 +1,16 @@
+/* styles of js/leaflet.locationfilter.ts, see there for its license */
+.location-filter.resize-marker {
+  background: url(resize-handle.png) no-repeat;
+}
+.location-filter.resize-marker.ne,
+.location-filter.resize-marker.sw {
+  cursor: nesw-resize;
+}
+.location-filter.resize-marker.nw,
+.location-filter.resize-marker.se {
+  cursor: nwse-resize;
+}
+.location-filter.move-marker {
+  background: url(move-handle.png) no-repeat;
+  cursor: move;
+}

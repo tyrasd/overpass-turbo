@@ -3,12 +3,11 @@ import "jquery-ui/dist/jquery-ui";
 import "leaflet";
 
 import "./leaflet.polylineoffset";
-import "leaflet.locationfilter";
 import "html2canvas";
 
 // include the CSS files
 import "leaflet/dist/leaflet.css";
-import "leaflet.locationfilter/src/locationfilter.css";
+import "leaflet-geosearch/dist/geosearch.css";
 import "jquery-ui/dist/themes/base/jquery-ui.css";
 import "@fortawesome/fontawesome-free/css/all.css";
 import "bulma/css/bulma.css";

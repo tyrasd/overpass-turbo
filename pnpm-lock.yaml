@@ -252,14 +252,11 @@ importers:
         specifier: 1.14.2
         version: 1.14.2
       leaflet:
-        specifier: 1.9.4
-        version: 1.9.4
-      leaflet-polylineoffset:
-        specifier: ^1.1.1
-        version: 1.1.1
-      leaflet.locationfilter:
-        specifier: https://github.com/kajic/leaflet-locationfilter/archive/ba59b65af08ebb9fcd5ca8a0a2e5fec971e5e48d.tar.gz
-        version: leaflet-locationfilter@https://github.com/kajic/leaflet-locationfilter/archive/ba59b65af08ebb9fcd5ca8a0a2e5fec971e5e48d.tar.gz
+        specifier: 2.0.0-beta.6
+        version: 2.0.0-beta.6
+      leaflet-geosearch:
+        specifier: ^5.5.0
+        version: 5.5.0
       osm-auth:
         specifier: ^4.0.0
         version: 4.0.0
@@ -294,9 +291,6 @@ importers:
       '@types/jquery':
         specifier: ^4.0.1
         version: 4.0.1
-      '@types/leaflet':
-        specifier: ^1.9.23
-        version: 1.9.23
       '@types/papaparse':
         specifier: ^5.5.3
         version: 5.5.3
@@ -357,6 +351,9 @@ packages:
   '@fortawesome/fontawesome-free@7.3.1':
     resolution: {integrity: sha512-wmglKKPDIkgV3aWlZzWECCPoGIkYCulzBwxG9+w7rc5BGapZ6cPMpoPOT8k36J0Ni7PPX6c/rsoMWfS4d1MUMg==}
     engines: {node: '>=6'}
+
+  '@googlemaps/js-api-loader@2.1.3':
+    resolution: {integrity: sha512-1t6umwRufEGzIPjHPjPeuuY1dCal0zU2bZeomkf4OA0MprFdlKCnXY3zeFkzDaCvKjwbFubeapm61P5+EbrAoA==}
 
   '@jridgewell/resolve-uri@3.1.3':
     resolution: {integrity: sha512-lhTtjtoEArWBjismtfS761S9Hlyn+nIZqOZVYoZ1Xn82PMNMVnk+jj/NhC4fAXGTs7ydONcJiR5vyQBTMDu27g==}
@@ -748,11 +745,11 @@ packages:
   '@types/geojson@7946.0.16':
     resolution: {integrity: sha512-6C8nqWur3j98U6+lXDfTUWIfgvZU+EumvpHKcYjujKH7woYyLj2sUmff0tRhrqM7BohUw7Pz3ZB1jj2gW9Fvmg==}
 
+  '@types/google.maps@3.67.1':
+    resolution: {integrity: sha512-QdE8NLNQqtcviVa9THwgLVMU1prlZtYWYcOFQzhsjRBTQgTbcvLT2mgPsa7SeLsQJToMb83pvAiEEH01AZlHWw==}
+
   '@types/jquery@4.0.1':
     resolution: {integrity: sha512-9a59A/tycXgYuPABcp6/3spSShn0NT2UOM4EfHvMumjYi4lJWTsK5SZWjhx3yRm9IHGCeWXdV2YfNsrWrft/CA==}
-
-  '@types/leaflet@1.9.23':
-    resolution: {integrity: sha512-rpvCoR7fQ2I4tFGIDjuyRAXl25e9YiJ9eE7AdJY5aJF8tkgg4ph3fRb9zafM6ZB1YO5LYziZQwh/vW3IOat/+Q==}
 
   '@types/node@26.6.12':
     resolution: {integrity: sha512-h66s0eBOU3ft10iH445vz5xkINr7pxStqYUwrKDsTPlSFX8cpr95NvPL7//EXRZSWHAS5lhQMp+sRWO5a3teXg==}
@@ -1415,15 +1412,11 @@ packages:
   jxon@2.0.0-beta.5:
     resolution: {integrity: sha512-Ot7muZ0v2cmgQ1k+e6bpNcz6E3q2zHssvzYubbKTk5nIEvBLqJfiS6/uivU2ujqKZQlORcjKqcyx6D9X6BEAkQ==}
 
-  leaflet-locationfilter@https://github.com/kajic/leaflet-locationfilter/archive/ba59b65af08ebb9fcd5ca8a0a2e5fec971e5e48d.tar.gz:
-    resolution: {integrity: sha512-FNM9Ybhf/StCh+teq0At2R8Ckvl7E0RbC3IpkMDJey7u3m8bA4krkyv8aGb2Su7z2daxTL8EC4Jub1PrxPKLvQ==, tarball: https://github.com/kajic/leaflet-locationfilter/archive/ba59b65af08ebb9fcd5ca8a0a2e5fec971e5e48d.tar.gz}
-    version: 0.1.3
+  leaflet-geosearch@5.5.0:
+    resolution: {integrity: sha512-tk8aKbqSLwDFh9PJD4lHnwCGwV1jx7+bnI0VdEff8yhrsG2UBfIy6xPOMmV01dZXzUhUof8Hue+bm84nXF9U2g==}
 
-  leaflet-polylineoffset@1.1.1:
-    resolution: {integrity: sha512-WcEjAROx9IhIVwSMoFy9p2QBCG9YeuGtJl4ZdunIgj4xbCdTrUkBj8JdonUeCyLPnD2/Vrem/raOPHm5LvebSw==}
-
-  leaflet@1.9.4:
-    resolution: {integrity: sha512-nxS1ynzJOmOlHp+iL3FyWqK89GtNL8U8rvlMOsQdTTssxZwCXh8N2NB3GDQOL+YR3XnWyZAxwQixURb+FA74PA==}
+  leaflet@2.0.0-beta.6:
+    resolution: {integrity: sha512-i1Dw+K4bgPFSTjSadnKdsSfosO4T+tw3MxNzHHR4eJb6+ihWp35iyYCeGG+axFRDZGwmAg8l5DPrNmxhbt+D3w==}
 
   lerp@1.0.3:
     resolution: {integrity: sha512-70Rh4rCkJDvwWiTsyZ1HmJGvnyfFah4m6iTux29XmasRiZPDBpT9Cfa4ai73+uLZxnlKruUS62jj2lb11wURiA==}
@@ -2094,6 +2087,11 @@ snapshots:
 
   '@fortawesome/fontawesome-free@7.3.1': {}
 
+  '@googlemaps/js-api-loader@2.1.3':
+    dependencies:
+      '@types/google.maps': 3.67.1
+    optional: true
+
   '@jridgewell/resolve-uri@3.1.3': {}
 
   '@jridgewell/sourcemap-codec@1.6.0': {}
@@ -2314,11 +2312,9 @@ snapshots:
 
   '@types/geojson@7946.0.16': {}
 
-  '@types/jquery@4.0.1': {}
+  '@types/google.maps@3.67.1': {}
 
-  '@types/leaflet@1.9.23':
-    dependencies:
-      '@types/geojson': 7946.0.16
+  '@types/jquery@4.0.1': {}
 
   '@types/node@26.6.12':
     dependencies:
@@ -3017,11 +3013,16 @@ snapshots:
     dependencies:
       xmldom: 0.1.31
 
-  leaflet-locationfilter@https://github.com/kajic/leaflet-locationfilter/archive/ba59b65af08ebb9fcd5ca8a0a2e5fec971e5e48d.tar.gz: {}
+  leaflet-geosearch@5.5.0:
+    dependencies:
+      '@types/google.maps': 3.67.1
+    optionalDependencies:
+      '@googlemaps/js-api-loader': 2.1.3
+      leaflet: 2.0.0-beta.6
 
-  leaflet-polylineoffset@1.1.1: {}
-
-  leaflet@1.9.4: {}
+  leaflet@2.0.0-beta.6:
+    dependencies:
+      '@types/geojson': 7946.0.16
 
   lerp@1.0.3: {}
 

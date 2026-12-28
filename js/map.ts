@@ -146,7 +146,7 @@ $(document).ready(() => {
   const tilesAttrib = configs.tileServerAttribution;
   const tiles = new L.TileLayer(tilesUrl, {attribution: tilesAttrib});
   ide.map.setView([0, 0], 1).addLayer(tiles);
-  const scaleControl = new L.Control.Scale({metric: true, imperial: false});
+  const scaleControl = new L.ScaleControl({metric: true, imperial: false});
   scaleControl.addTo(ide.map);
   // wait spinner
   $(document).on({

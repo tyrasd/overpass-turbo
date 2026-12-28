@@ -6,6 +6,7 @@ import {debounce} from "es-toolkit";
 import html2canvas from "html2canvas";
 import $ from "jquery";
 import * as L from "leaflet";
+import {SearchControl} from "leaflet-geosearch";
 import togpx from "togpx";
 import tokml from "tokml";
 
@@ -28,8 +29,9 @@ import {
 import {requestJson, requestText} from "./httpRequest";
 import i18n from "./i18n";
 import * as josm from "./josmRemoteControl";
+import LocationFilter from "./leaflet.locationfilter";
 import {Base64, htmlentities, lzw_encode, lzw_decode} from "./misc";
-import * as osmnames from "./osmnames";
+import OsmNamesProvider from "./osmnames";
 import overpass, {type QueryLang} from "./overpass";
 import {fetchInstances, type OverpassInstance} from "./overpass-servers";
 import Query from "./query";
@@ -40,29 +42,7 @@ import {updateTableFromGeoJson, updateTableFromRawData} from "./table";
 import {applyTheme, onThemeChange, type Theme} from "./theme";
 import urlParameters from "./urlParameters";
 
-declare module "leaflet" {
-  // leaflet.locationfilter ships no type definitions
-  // eslint-disable-next-line no-unused-vars
-  class LocationFilter extends Layer {
-    constructor(options?: {
-      enable?: boolean;
-      adjustButton?: boolean;
-      enableButton?: boolean;
-    });
-    isEnabled(): boolean;
-    enable(): void;
-    disable(): void;
-    getBounds(): LatLngBounds;
-    setBounds(bounds: LatLngBounds): void;
-  }
-}
-
 declare global {
-  interface Window {
-    // leaflet.locationfilter registers itself on the global `L` object
-    L: typeof L;
-  }
-
   // the jQuery UI widgets used by the IDE ("jquery-ui" ships no type definitions)
   interface JQuery<TElement = HTMLElement> {
     autocomplete(method: string, ...args: unknown[]): any;
@@ -91,7 +71,7 @@ interface DataSource {
 export interface OverpassTurboMap extends L.Map {
   tile_layer: L.TileLayer;
   inv_opacity_layer: L.TileLayer;
-  bboxfilter: import("leaflet").LocationFilter;
+  bboxfilter: LocationFilter;
 }
 
 // Handler to allow copying in various MIME formats
@@ -185,8 +165,8 @@ function make_combobox(
 
 class IDE {
   // == private members ==
-  private attribControl: L.Control.Attribution = null;
-  private scaleControl: L.Control.Scale = null;
+  private attribControl: L.AttributionControl = null;
+  private scaleControl: L.ScaleControl = null;
   private queryParser = new Query();
   /** `true` if the query is to be run on startup, or a callback to be invoked once its data is loaded */
   private run_query_on_startup: boolean | (() => void) = false;
@@ -453,7 +433,7 @@ class IDE {
       maxNativeZoom: 19,
       maxZoom: ide.map.options.maxZoom
     });
-    const attribControl = (ide.attribControl = new L.Control.Attribution({
+    const attribControl = (ide.attribControl = new L.AttributionControl({
       position: "bottomright"
     }));
     attribControl.addAttribution(tilesAttrib);
@@ -462,12 +442,12 @@ class IDE {
     ide.map.setView(pos, settings.coords_zoom).addLayer(tiles);
     ide.map.tile_layer = tiles;
     // inverse opacity layer
-    ide.map.inv_opacity_layer = L.tileLayer(
+    ide.map.inv_opacity_layer = new L.TileLayer(
       "data:image/gif;base64,R0lGODlhAQABAIAAAP7//wAAACH5BAAAAAAALAAAAAABAAEAAAICRAEAOw=="
     ).setOpacity(1 - settings.background_opacity);
     if (settings.background_opacity != 1)
       ide.map.inv_opacity_layer.addTo(ide.map);
-    ide.scaleControl = new L.Control.Scale({metric: true, imperial: false});
+    ide.scaleControl = new L.ScaleControl({metric: true, imperial: false});
     ide.scaleControl.addTo(ide.map);
     ide.map.on("moveend", () => {
       settings.coords_lat = ide.map.getCenter().lat;
@@ -506,10 +486,9 @@ class IDE {
     $(document).keydown((event) => ide.onKeyPress(event));
 
     // leaflet extension: more map controls
-    const MapButtons = L.Control.extend({
-      options: {
-        position: "topleft"
-      },
+    class MapButtons extends L.Control {
+      static defaultOptions = {position: "topleft" as const};
+
       onAdd() {
         // create the control container with a particular class name
         const container = L.DomUtil.create(
@@ -526,7 +505,7 @@ class IDE {
         link.className += " t";
         link.setAttribute("data-t", "[title]map_controlls.zoom_to_data");
         i18n.translate_ui(link);
-        L.DomEvent.addListener(
+        L.DomEvent.on(
           link,
           "click",
           () => {
@@ -557,7 +536,7 @@ class IDE {
           );
         }
         i18n.translate_ui(link);
-        L.DomEvent.addListener(
+        L.DomEvent.on(
           link,
           "click",
           () => {
@@ -585,7 +564,7 @@ class IDE {
         link.className += " t";
         link.setAttribute("data-t", "[title]map_controlls.select_bbox");
         i18n.translate_ui(link);
-        L.DomEvent.addListener(
+        L.DomEvent.on(
           link,
           "click",
           (e) => {
@@ -614,7 +593,7 @@ class IDE {
         link.className += " t";
         link.setAttribute("data-t", "[title]map_controlls.toggle_wide_map");
         i18n.translate_ui(link);
-        L.DomEvent.addListener(
+        L.DomEvent.on(
           link,
           "click",
           (e) => {
@@ -641,7 +620,7 @@ class IDE {
         link.className += " t";
         link.setAttribute("data-t", "[title]map_controlls.toggle_data");
         i18n.translate_ui(link);
-        L.DomEvent.addListener(
+        L.DomEvent.on(
           link,
           "click",
           (e) => {
@@ -655,7 +634,7 @@ class IDE {
         );
         return container;
       }
-    });
+    }
     ide.map.addControl(new MapButtons());
     // prevent propagation of doubleclicks on map controls
     $(".leaflet-control-buttons > a").bind("dblclick", (e) =>
@@ -673,78 +652,30 @@ class IDE {
         at: "right center"
       }
     });
-    // leaflet extension: search box
-    const SearchBox = L.Control.extend({
-      options: {
-        position: "topright"
-      },
-      onAdd() {
-        const container = L.DomUtil.create(
-          "div",
-          "leaflet-control-search control has-icons-left"
-        );
-        container.style.position = "absolute";
-        container.style.right = "0";
-        const inp = L.DomUtil.create("input", "input is-rounded", container);
-        $('<span class="icon is-left"><span class="fas fa-search"/></span>')
-          .click(function () {
-            $(this).prev().autocomplete("search");
-          })
-          .insertAfter(inp);
-        inp.id = "search";
-        inp.type = "search";
-        // hack against focus stealing leaflet :/
-        inp.onclick = () => inp.focus();
-        // prevent propagation of doubleclicks to map container
-        container.ondblclick = function (e: MouseEvent) {
-          e.stopPropagation();
-        };
-        // autocomplete functionality
-        $(inp).autocomplete({
-          async source(request, response) {
-            try {
-              const results = await osmnames.get(request.term);
-              response(
-                results.slice(0, 10).map((result) => ({
-                  label: result.name,
-                  value: result.name,
-                  result
-                }))
-              );
-            } catch (error) {
-              // todo: better error handling
-              console.error(error);
-              response([]);
-            }
-          },
-          minLength: 2,
-          autoFocus: true,
-          select(event, ui) {
-            const {lat, lon, bounds} = ui.item.result;
-            if (bounds)
-              ide.map.fitBounds(
-                L.latLngBounds([
-                  [bounds[0], bounds[1]],
-                  [bounds[2], bounds[3]]
-                ]),
-                {maxZoom: 18}
-              );
-            else ide.map.panTo(new L.LatLng(lat, lon));
-            this.value = "";
-            return false;
-          },
-          open() {
-            $(this).removeClass("ui-corner-all").addClass("ui-corner-top");
-          },
-          close() {
-            $(this).addClass("ui-corner-all").removeClass("ui-corner-top");
-          }
-        });
-        $(inp).autocomplete("option", "delay", 20);
-        return container;
-      }
+    // search box
+    const searchBox = new SearchControl({
+      provider: new OsmNamesProvider(),
+      style: "bar",
+      showMarker: false,
+      autoClose: true,
+      minQueryLength: 2,
+      maxSuggestions: 10,
+      cacheSize: 100
     });
-    ide.map.addControl(new SearchBox());
+    ide.map.addControl(searchBox);
+    const searchInput = searchBox.searchElement.input;
+    searchInput.classList.add("t");
+    searchInput.setAttribute(
+      "data-t",
+      "[placeholder]ffs.placeholder;[aria-label]ffs.placeholder"
+    );
+    i18n.translate_ui(searchInput);
+    // close the suggestions when continuing with the map
+    ide.map.on("click", () => searchBox.clearResults(null));
+    // todo: better error handling
+    ide.map.on("geosearch/error", ({error}) =>
+      console.error("osmnames request failed", error)
+    );
     // add cross hairs to map
     $('<span class="fas fa-plus" />')
       .addClass("crosshairs")
@@ -752,13 +683,7 @@ class IDE {
       .appendTo("#map");
     if (settings.enable_crosshairs) $(".crosshairs").show();
 
-    // leaflet.locationfilter augments the global `L` object, which the bundler
-    // does not reflect back into leaflet's ES module namespace
-    ide.map.bboxfilter = new window.L.LocationFilter({
-      enable: !true,
-      adjustButton: false,
-      enableButton: false
-    }).addTo(ide.map);
+    ide.map.bboxfilter = new LocationFilter().addTo(ide.map);
 
     ide.map.on("popupopen popupclose", (e) => {
       if (typeof e.popup.layer != "undefined") {
@@ -2251,7 +2176,7 @@ class IDE {
     // hide map controlls in this step :/
     // todo: also hide popups?
     this.waiter.addInfo("prepare map");
-    $("#map .leaflet-control-container .leaflet-top").hide();
+    $("#map .leaflet-top, #map .leaflet-geosearch-bar").hide();
     $("#data_stats").hide();
     if (settings.export_image_attribution)
       this.map.addControl(this.attribControl);
@@ -2269,7 +2194,7 @@ class IDE {
       this.map.removeControl(this.attribControl);
     if (!settings.export_image_scale) this.map.addControl(this.scaleControl);
     if (settings.show_data_stats) $("#data_stats").show();
-    $("#map .leaflet-control-container .leaflet-top").show();
+    $("#map .leaflet-top, #map .leaflet-geosearch-bar").show();
     this.waiter.addInfo("rendering map data");
     // 2. render overlay data onto canvas
     canvas.id = "render_canvas";
@@ -2277,11 +2202,9 @@ class IDE {
     // get geometry for svg rendering
     const height = $("#map .leaflet-overlay-pane svg").height();
     const width = $("#map .leaflet-overlay-pane svg").width();
-    const tmp = $("#map .leaflet-map-pane")[0].style.cssText.match(
-      /.*?(-?\d+)px.*?(-?\d+)px.*/
+    const {x: offsetX, y: offsetY} = L.DomUtil.getPosition(
+      this.map.getPane("mapPane")
     );
-    const offsetX = +tmp[1];
-    const offsetY = +tmp[2];
     const svg = $("#map .leaflet-overlay-pane").html();
     if (svg.length > 0) {
       const v = await Canvg.from(ctx, svg, {

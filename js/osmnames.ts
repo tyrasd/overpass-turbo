@@ -1,47 +1,53 @@
 // osmnames module
+import {JsonProvider} from "leaflet-geosearch";
+
 import configs from "./configs";
-import {geocoder, GeocodingResult} from "./geocoding";
-import {requestJson} from "./httpRequest";
 
 /** a single search result of the osmnames API */
-export interface OsmNamesResult {
+interface OsmNamesResult {
   display_name: string;
   lat: number;
   lon: number;
   /** west, south, east and north boundary, in decimal degrees */
   boundingbox?: [number, number, number, number];
-  osm_type?: "node" | "way" | "relation";
-  osm_id?: number;
 }
 
-function normalize(result: OsmNamesResult): GeocodingResult {
-  const [west, south, east, north] = result.boundingbox ?? [];
-  return {
-    name: result.display_name,
-    lat: Number(result.lat),
-    lon: Number(result.lon),
-    bounds: result.boundingbox && [south, west, north, east],
-    osm_type: result.osm_type,
-    osm_id: result.osm_id
-  };
+interface OsmNamesResponse {
+  results: OsmNamesResult[];
 }
 
-/** queries osmnames, bypassing the cache */
-async function request(search: string): Promise<GeocodingResult[]> {
-  const url = new URL(
-    `https://search.osmnames.org/q/${encodeURIComponent(search)}.js`
-  );
-  url.searchParams.set("key", configs.osmnamesApiKey);
-  try {
-    const data = await requestJson<{results: OsmNamesResult[]}>(url);
-    return data.results.map(normalize);
-  } catch (error) {
-    console.log("osmnames request failed", error);
-    throw new Error(
-      "An error occurred while contacting the search server osmnames.org :("
+/** searches osmnames, which may be queried for autocompletion (in contrast to
+ * nominatim), see http://osmnames.org/api/
+ */
+export default class OsmNamesProvider extends JsonProvider<
+  OsmNamesResponse,
+  OsmNamesResult
+> {
+  constructor() {
+    super({params: {key: configs.osmnamesApiKey}});
+  }
+
+  endpoint({query}: {query: unknown}): string {
+    return this.getUrl(
+      `https://search.osmnames.org/q/${encodeURIComponent(String(query))}.js`
     );
   }
-}
 
-/* note: in contrast to ./nominatim, osmnames may be queried for autocompletion */
-export const {get, getBest} = geocoder(request);
+  parse({data}: {data: OsmNamesResponse}) {
+    return data.results.map((raw) => {
+      const [west, south, east, north] = raw.boundingbox ?? [];
+      return {
+        x: Number(raw.lon),
+        y: Number(raw.lat),
+        label: raw.display_name,
+        bounds: raw.boundingbox
+          ? ([
+              [south, west],
+              [north, east]
+            ] as [[number, number], [number, number]])
+          : null,
+        raw
+      };
+    });
+  }
+}
