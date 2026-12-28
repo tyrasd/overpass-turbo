@@ -26,11 +26,12 @@ import {
   ffs_repair_search,
   FfsRepairError
 } from "./ffs";
+import {formatHTML, raw} from "./html";
 import {requestJson, requestText} from "./httpRequest";
 import i18n from "./i18n";
 import * as josm from "./josmRemoteControl";
 import LocationFilter from "./leaflet.locationfilter";
-import {Base64, htmlentities, lzw_encode, lzw_decode} from "./misc";
+import {Base64, lzw_encode, lzw_decode} from "./misc";
 import OsmNamesProvider from "./osmnames";
 import overpass, {type QueryLang} from "./overpass";
 import {fetchInstances, type OverpassInstance} from "./overpass-servers";
@@ -127,8 +128,8 @@ function make_combobox(
     $("<li>")
       .append(
         deletables && deletables.indexOf(item.value) !== -1
-          ? `<div title="shift-click to remove from list" style="font-style:italic;">${item.label}</div>`
-          : `<div>${item.label}</div>`
+          ? formatHTML`<div title="shift-click to remove from list" style="font-style:italic;">${item.label}</div>`
+          : formatHTML`<div>${item.label}</div>`
       )
       .on("click", function (event) {
         if (event.shiftKey && deletables.indexOf(item.value) !== -1) {
@@ -230,12 +231,12 @@ class IDE {
         .addClass("fa-check");
       $(".wait-info ul li:nth-child(n+4)").hide();
       const li = $(
-        `<li><span class="fas fa-spinner fa-spin" style="display:inline-block; margin-bottom:-2px; margin-right:3px;"></span>${txt}</li>`
+        formatHTML`<li><span class="fas fa-spinner fa-spin" style="display:inline-block; margin-bottom:-2px; margin-right:3px;"></span>${txt}</li>`
       );
       if (typeof abortCallback == "function") {
         this.onAbort = abortCallback;
         const aborter = $(
-          `<span id="aborter">&nbsp;(<a href="#">${i18n.t("dialog.abort")}</a>)</span>`
+          formatHTML`<span id="aborter">&nbsp;(<a href="#">${i18n.t("dialog.abort")}</a>)</span>`
         ).on("click", () => {
           this.abort();
           return false;
@@ -768,10 +769,10 @@ class IDE {
       // show warning/info if only invisible data is returned and 'out...count' is not present in the query
       if (empty_msg == "waiter.no_visible_data") {
         if (!isCountPresent && !settings.no_autorepair) {
-          const content = `<p>${i18n.t(
+          const content = formatHTML`<p>${i18n.t(
             "warning.incomplete.expl.1"
-          )}</p><p>${i18n.t(
-            "warning.incomplete.expl.2"
+          )}</p><p>${raw(
+            i18n.t("warning.incomplete.expl.2")
           )}</p><p><input type="checkbox" name="hide_incomplete_data_warning"/>&nbsp;${i18n.t(
             "warning.incomplete.not_again"
           )}</p>`;
@@ -815,7 +816,7 @@ class IDE {
       if (data_mode == "unknown") switchToTableOrData();
       // display empty map badge
       $(
-        `<div id="map_blank" style="z-index:700; display:block; position:relative; top:50px; width:100%; text-align:center; background-color:#eee; opacity: 0.8;">${i18n.t(
+        formatHTML`<div id="map_blank" style="z-index:700; display:block; position:relative; top:50px; width:100%; text-align:center; background-color:#eee; opacity: 0.8;">${i18n.t(
           "map.intentionally_blank"
         )} <small>(${i18n.t(empty_msg)})</small></div>`
       ).appendTo("#map");
@@ -863,9 +864,9 @@ class IDE {
           }
         ];
 
-        const content = `<p>${i18n
+        const content = formatHTML`<p>${i18n
           .t("warning.huge_data.expl.1")
-          .replace("{{amount_txt}}", amount_txt)}</p><p>${i18n.t(
+          .replace("{{amount_txt}}", () => amount_txt)}</p><p>${i18n.t(
           "warning.huge_data.expl.2"
         )}</p><p><input type="checkbox" name="dialog_disable_warning_huge_data"/>&nbsp;${i18n.t(
           "warning.incomplete.not_again"
@@ -890,9 +891,9 @@ class IDE {
         }
       ];
 
-      const content = `<p style="color:red;">${i18n.t(
+      const content = formatHTML`<p style="color:red;">${i18n.t(
         "error.ajax.expl"
-      )}</p>${errmsg}`;
+      )}</p>${raw(errmsg)}`;
       showDialog(i18n.t("error.ajax.title"), content, dialog_buttons);
 
       // print error text, if present
@@ -910,16 +911,16 @@ class IDE {
           }
         }
       ];
-      const content = `<div class="notification is-danger is-light">${i18n.t(
+      const content = formatHTML`<div class="notification is-danger is-light">${i18n.t(
         "error.query.expl"
-      )}<br>${errmsg}</div>`;
+      )}<br>${raw(errmsg)}</div>`;
       showDialog(i18n.t("error.query.title"), content, dialog_buttons);
     };
     overpass.handlers["onStyleError"] = function (errmsg) {
       const dialog_buttons = [{name: i18n.t("dialog.dismiss")}];
-      const content = `<p style="color:red;">${i18n.t(
+      const content = formatHTML`<p style="color:red;">${i18n.t(
         "error.mapcss.expl"
-      )}</p>${errmsg}`;
+      )}</p>${raw(errmsg)}`;
       showDialog(i18n.t("error.mapcss.title"), content, dialog_buttons);
     };
     overpass.handlers["onQueryErrorLine"] = function (linenumber) {
@@ -951,28 +952,30 @@ class IDE {
         let stats_txt = "";
         if (stats.data !== undefined) {
           stats_txt +=
-            `<small>${i18n.t("data_stats.loaded")}</small>&nbsp;&ndash;&nbsp;` +
-            `${i18n.t("data_stats.nodes")}:&nbsp;${stats.data.nodes}, ${i18n.t(
+            formatHTML`<small>${i18n.t("data_stats.loaded")}</small>&nbsp;&ndash;&nbsp;` +
+            formatHTML`${i18n.t("data_stats.nodes")}:&nbsp;${stats.data.nodes}, ${i18n.t(
               "data_stats.ways"
             )}:&nbsp;${stats.data.ways}, ${i18n.t(
               "data_stats.relations"
             )}:&nbsp;${stats.data.relations}${
               stats.data.areas > 0
-                ? `, ${i18n.t("data_stats.areas")}:&nbsp;${stats.data.areas}`
+                ? raw(
+                    formatHTML`, ${i18n.t("data_stats.areas")}:&nbsp;${stats.data.areas}`
+                  )
                 : ""
             }<br/>`;
         }
         stats_txt +=
-          `<small>${i18n.t(
+          formatHTML`<small>${i18n.t(
             "data_stats.displayed"
           )}</small>&nbsp;&ndash;&nbsp;` +
-          `${i18n.t("data_stats.pois")}:&nbsp;${stats.geojson.pois}, ${i18n.t(
+          formatHTML`${i18n.t("data_stats.pois")}:&nbsp;${stats.geojson.pois}, ${i18n.t(
             "data_stats.lines"
           )}:&nbsp;${stats.geojson.lines}, ${i18n.t(
             "data_stats.polygons"
           )}:&nbsp;${stats.geojson.polys}</small>`;
         $(
-          `<div id="data_stats" class="stats leaflet-control">${stats_txt}</div>`
+          formatHTML`<div id="data_stats" class="stats leaflet-control">${raw(stats_txt)}</div>`
         ).insertAfter("#map .leaflet-control-attribution");
         // show more stats as a tooltip
         const backlogOverpass =
@@ -990,7 +993,7 @@ class IDE {
               if (duration.toLocaleString) {
                 duration = duration.toLocaleString();
               }
-              str += `${i18n.t(
+              str += formatHTML`${i18n.t(
                 "data_stats.request_duration"
               )}: ${duration}ms<br>`;
             }
@@ -998,7 +1001,7 @@ class IDE {
               const delta = new Intl.RelativeTimeFormat(
                 i18n.getLanguage()
               ).format(-Math.round(backlogOverpass / 1000), "seconds");
-              str += `${i18n.t("data_stats.lag")}: ${delta}`;
+              str += formatHTML`${i18n.t("data_stats.lag")}: ${delta}`;
             }
             if (overpass.timestampAreas) {
               const delta = new Intl.RelativeTimeFormat(
@@ -1007,7 +1010,7 @@ class IDE {
                 -Math.round(backlogOverpassAreas / 100 / 3600) / 10,
                 "hours"
               );
-              str += `<br>${i18n.t("data_stats.lag_areas")}: ${delta}`;
+              str += formatHTML`<br>${i18n.t("data_stats.lag_areas")}: ${delta}`;
             }
             str += "</div>";
             return str;
@@ -1087,9 +1090,9 @@ class IDE {
     });
     // show error message dialog
     const dialog_buttons = [{name: i18n.t("dialog.dismiss")}];
-    const content = `<p style="color:red;">${i18n.t(
+    const content = formatHTML`<p style="color:red;">${i18n.t(
       "error.nominatim.expl"
-    )}</p><p><i>${htmlentities(search)}</i></p>`;
+    )}</p><p><i>${search}</i></p>`;
     showDialog(i18n.t("error.nominatim.title"), content, dialog_buttons);
   }
 
@@ -1202,11 +1205,9 @@ class IDE {
       {name: i18n.t("dialog.cancel")}
     ];
 
-    const content =
-      `<p>` +
-      `<span class="fas fa-exclamation-triangle" style="float:left; margin:1px 7px 20px 0;"></span>${i18n.t(
-        "dialog.delete_query.expl"
-      )}: &quot;<i>${ex}</i>&quot;?</p>`;
+    const content = formatHTML`<p><span class="fas fa-exclamation-triangle" style="float:left; margin:1px 7px 20px 0;"></span>${i18n.t(
+      "dialog.delete_query.expl"
+    )}: &quot;<i>${ex}</i>&quot;?</p>`;
     showDialog(i18n.t("dialog.delete_query.title"), content, dialog_buttons);
   }
   removeExampleSync(query: SyncedQuery, self: HTMLElement): void {
@@ -1227,7 +1228,7 @@ class IDE {
       }
     ];
 
-    const content = `<p><span class="fas fa-exclamation-triangle" style="float:left; margin:1px 7px 20px 0;"></span>${i18n.t(
+    const content = formatHTML`<p><span class="fas fa-exclamation-triangle" style="float:left; margin:1px 7px 20px 0;"></span>${i18n.t(
       "dialog.delete_query.expl-osm"
     )}: &quot;<i>${query.name}</i>&quot;?</p>`;
     showDialog(i18n.t("dialog.delete_query.title"), content, dialog_buttons);
@@ -1280,7 +1281,7 @@ class IDE {
         $('<div class="panel-block">')
           .append(
             $(
-              `<button class='button is-link is-outlined t' title='load.title'>${i18n.t(
+              formatHTML`<button class='button is-link is-outlined t' title='load.title'>${i18n.t(
                 "load.title"
               )}</button>`
             ).on("click", () => {
@@ -1357,7 +1358,7 @@ class IDE {
   }
   onSaveSumbit() {
     const name = $<HTMLInputElement>("#save-dialog input[name=save]")[0].value;
-    settings.saves[htmlentities(name)] = {
+    settings.saves[name] = {
       overpass: this.getRawQuery(),
       type: "saved_query"
     };
@@ -1455,9 +1456,9 @@ class IDE {
 
     let warning = "";
     if (share_link.length >= 2000)
-      warning = `<p class="warning">${i18n.t("warning.share.long")}</p>`;
+      warning = formatHTML`<p class="warning">${i18n.t("warning.share.long")}</p>`;
     if (share_link.length >= 4000)
-      warning = `<p class="warning severe">${i18n.t(
+      warning = formatHTML`<p class="warning severe">${i18n.t(
         "warning.share.very_long"
       )}</p>`;
 
@@ -1645,20 +1646,20 @@ class IDE {
       .unbind("click")
       .bind("click", () => {
         const content =
-          `<h4>${i18n.t("export.map_view.permalink")}</h4>` +
-          `<p><a href="//www.openstreetmap.org/#map=${this.map.getZoom()}/${L.Util.formatNum(
+          formatHTML`<h4>${i18n.t("export.map_view.permalink")}</h4>` +
+          formatHTML`<p><a href="//www.openstreetmap.org/#map=${this.map.getZoom()}/${L.Util.formatNum(
             this.map.getCenter().lat
           )}/${L.Util.formatNum(
             this.map.getCenter().lng
           )}" target="_blank">${i18n.t(
             "export.map_view.permalink_osm"
           )}</a></p>` +
-          `<h4>${i18n.t("export.map_view.center")}</h4><p>${L.Util.formatNum(
+          formatHTML`<h4>${i18n.t("export.map_view.center")}</h4><p>${L.Util.formatNum(
             this.map.getCenter().lat
           )}, ${L.Util.formatNum(this.map.getCenter().lng)} <small>(${i18n.t(
             "export.map_view.center_expl"
           )})</small></p>` +
-          `<h4>${i18n.t("export.map_view.bounds")}</h4><p>${L.Util.formatNum(
+          formatHTML`<h4>${i18n.t("export.map_view.bounds")}</h4><p>${L.Util.formatNum(
             this.map.getBounds().getSouthWest().lat
           )}, ${L.Util.formatNum(
             this.map.getBounds().getSouthWest().lng
@@ -1670,19 +1671,21 @@ class IDE {
             "export.map_view.bounds_expl"
           )})</small></p>${
             this.map.bboxfilter.isEnabled()
-              ? `<h4>${i18n.t(
-                  "export.map_view.bounds_selection"
-                )}</h4><p>${L.Util.formatNum(
-                  this.map.bboxfilter.getBounds().getSouthWest().lat
-                )}, ${L.Util.formatNum(
-                  this.map.bboxfilter.getBounds().getSouthWest().lng
-                )}, ${L.Util.formatNum(
-                  this.map.bboxfilter.getBounds().getNorthEast().lat
-                )}, ${L.Util.formatNum(
-                  this.map.bboxfilter.getBounds().getNorthEast().lng
-                )}<br /><small>(${i18n.t(
-                  "export.map_view.bounds_expl"
-                )})</small></p>`
+              ? raw(
+                  formatHTML`<h4>${i18n.t(
+                    "export.map_view.bounds_selection"
+                  )}</h4><p>${L.Util.formatNum(
+                    this.map.bboxfilter.getBounds().getSouthWest().lat
+                  )}, ${L.Util.formatNum(
+                    this.map.bboxfilter.getBounds().getSouthWest().lng
+                  )}, ${L.Util.formatNum(
+                    this.map.bboxfilter.getBounds().getNorthEast().lat
+                  )}, ${L.Util.formatNum(
+                    this.map.bboxfilter.getBounds().getNorthEast().lng
+                  )}<br /><small>(${i18n.t(
+                    "export.map_view.bounds_expl"
+                  )})</small></p>`
+                )
               : ""
           }<h4>${i18n.t(
             "export.map_view.zoom"
@@ -1780,10 +1783,10 @@ class IDE {
           (data) => {
             const dialog_buttons = [{name: i18n.t("dialog.done")}];
             const content =
-              `<p>${i18n.t("export.geoJSON_gist.gist")}&nbsp;<a href="${
+              formatHTML`<p>${i18n.t("export.geoJSON_gist.gist")}&nbsp;<a href="${
                 data.html_url
               }" target="_blank" class="external">${data.id}</a></p>` +
-              `<p>${i18n.t(
+              formatHTML`<p>${i18n.t(
                 "export.geoJSON_gist.geojsonio"
               )}&nbsp;<a href="http://geojson.io/#id=gist:anonymous/${
                 data.id
@@ -2078,9 +2081,9 @@ class IDE {
             }
           }
         ];
-        const content = `<p>${i18n.t(
+        const content = formatHTML`<p>${i18n.t(
           "warning.incomplete.remote.expl.1"
-        )}</p><p>${i18n.t("warning.incomplete.remote.expl.2")}</p>`;
+        )}</p><p>${raw(i18n.t("warning.incomplete.remote.expl.2"))}</p>`;
         showDialog(i18n.t("warning.incomplete.title"), content, dialog_buttons);
         return false;
       });
@@ -2097,13 +2100,13 @@ class IDE {
           } catch (error) {
             console.error("JOSM remote control is not reachable", error);
             const dialog_buttons = [{name: i18n.t("dialog.dismiss")}];
-            const content = `<p>${i18n.t("error.remote.not_found")}</p>`;
+            const content = formatHTML`<p>${i18n.t("error.remote.not_found")}</p>`;
             showDialog(i18n.t("error.remote.title"), content, dialog_buttons);
             return;
           }
           if (d.protocolversion.major != 1) {
             const dialog_buttons = [{name: i18n.t("dialog.dismiss")}];
-            const content = `<p>${i18n.t("error.remote.incompat")}: ${
+            const content = formatHTML`<p>${i18n.t("error.remote.incompat")}: ${
               d.protocolversion.major
             }.${d.protocolversion.minor} :(</p>`;
             showDialog(i18n.t("error.remote.title"), content, dialog_buttons);
@@ -2151,9 +2154,9 @@ class IDE {
               }
             }
           ];
-          const content = `<p>${i18n.t(
+          const content = formatHTML`<p>${i18n.t(
             "warning.incomplete.remote.expl.1"
-          )}</p><p>${i18n.t("warning.incomplete.remote.expl.2")}</p>`;
+          )}</p><p>${raw(i18n.t("warning.incomplete.remote.expl.2"))}</p>`;
           showDialog(
             i18n.t("warning.incomplete.title"),
             content,
@@ -2249,11 +2252,11 @@ class IDE {
     const dialog_buttons = [{name: i18n.t("dialog.done")}];
 
     this.waiter.close();
-    const content = `<p><img src="${imgstr}" alt="${i18n.t(
+    const content = formatHTML`<p><img src="${imgstr}" alt="${i18n.t(
       "export.image.alt"
     )}" width="480px"/><br><!--<a href="${imgstr}" download="export.png" target="_blank">${i18n.t(
       "export.image.download"
-    )}</a>--></p>${attrib_message}`;
+    )}</a>--></p>${raw(attrib_message)}`;
     showDialog(i18n.t("export.image.title"), content, dialog_buttons);
     const save_link = document.createElement("a");
     save_link.href = imgstr;
@@ -2303,8 +2306,8 @@ class IDE {
         const correction = err.repaired.join("");
         const correction_html = err.repaired
           .map((ffs_result_part, i) => {
-            if (i % 2 === 1) return `<b>${ffs_result_part}</b>`;
-            else return ffs_result_part;
+            if (i % 2 === 1) return formatHTML`<b>${ffs_result_part}</b>`;
+            else return formatHTML`${ffs_result_part}`;
           })
           .join("");
         $("#ffs-dialog #ffs-dialog-typo-correction").html(correction_html);

@@ -15,6 +15,11 @@ describe("ide.autorepair.recurse", () => {
         outp: '\n<!-- added by auto repair -->\n<union>\n  <item/>\n  <recurse type="down"/>\n</union>\n<!-- end of auto repair --><print/>'
       },
       {
+        // special characters stay escaped
+        inp: '<print from="a&amp;&quot;b"/>',
+        outp: '\n<!-- added by auto repair -->\n<union into="a&amp;&quot;b">\n  <item set="a&amp;&quot;b"/>\n  <recurse from="a&amp;&quot;b" type="down"/>\n</union>\n<!-- end of auto repair --><print from="a&amp;&quot;b"/>'
+      },
+      {
         // simple real life example
         inp: '<osm-script output="json">\n  <query type="way">\n    <has-kv k="name"/>\n    <bbox-query {{bbox}}/>\n  </query>\n  <print mode="body" order="quadtile"/>\n</osm-script>',
         outp: '<osm-script output="json">\n  <query type="way">\n    <has-kv k="name"/>\n    <bbox-query {{bbox}}/>\n  </query>\n  <!-- added by auto repair -->\n  <union>\n    <item/>\n    <recurse type="down"/>\n  </union>\n  <!-- end of auto repair -->\n  <print mode="body" order="quadtile"/>\n</osm-script>'

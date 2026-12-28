@@ -163,7 +163,7 @@ const examples_initial_example = "Drinking Water";
 // global settings object
 const settings = new Settings(
   configs.settingNamespace || configs.appname,
-  40 // settings version number
+  41 // settings version number
 );
 
 export default settings;
@@ -478,4 +478,23 @@ settings.define_upgrade_callback(38, (s) => {
     /\{s\}\.tile\.openstreetmap\.org/,
     "tile.openstreetmap.org"
   );
+});
+
+settings.define_upgrade_callback(41, (s) => {
+  // names of saved queries used to be stored with escaped html characters
+  const saves = {};
+  for (const [name, save] of Object.entries<any>(s.saves)) {
+    const unescaped =
+      save.type === "saved_query"
+        ? name
+            .replace(/&quot;/g, '"')
+            .replace(/&gt;/g, ">")
+            .replace(/&lt;/g, "<")
+            .replace(/&amp;/g, "&")
+        : name;
+    // keep both if there already is a query with this name
+    saves[unescaped in s.saves ? name : unescaped] = save;
+  }
+  s.saves = saves;
+  s.save();
 });

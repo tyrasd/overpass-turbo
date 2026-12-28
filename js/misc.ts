@@ -247,15 +247,6 @@ export function lzw_decode(s) {
   return decodeURIComponent(escape(out.join("")));
 }
 
-// escape strings to show them directly in the html.
-export function htmlentities(str) {
-  return String(str)
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-}
-
 // yield to the browser, so that it can repaint between expensive steps
 export function yieldToBrowser() {
   return new Promise((resolve) => setTimeout(resolve));
