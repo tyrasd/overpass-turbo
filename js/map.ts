@@ -6,6 +6,7 @@ import * as L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import "../css/map.css";
 import configs from "./configs";
+import {formatHTML} from "./html";
 import i18n from "./i18n";
 import overpass from "./overpass";
 import Query from "./query";
@@ -168,7 +169,7 @@ $(document).ready(() => {
   // overpass functionality
   overpass.handlers["onEmptyMap"] = (empty_msg) => {
     $(
-      `<div id="map_blank" style="z-index:700; display:block; position:absolute; top:50px; width:100%; text-align:center; background-color:#eee; opacity: 0.8;">${i18n.t("map.intentionally_blank")} <small>(${i18n.t(empty_msg)})</small></div>`
+      formatHTML`<div id="map_blank" style="z-index:700; display:block; position:absolute; top:50px; width:100%; text-align:center; background-color:#eee; opacity: 0.8;">${i18n.t("map.intentionally_blank")} <small>(${i18n.t(empty_msg)})</small></div>`
     ).appendTo("#map");
   };
   if (settings.silent) {

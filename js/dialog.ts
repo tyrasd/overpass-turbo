@@ -1,18 +1,21 @@
 // modal dialogs
 import $ from "jquery";
 
+import {formatHTML, raw} from "./html";
+
 /** a button of the modal dialogs created by {@link showDialog} */
 export interface DialogButton {
   name: string;
   callback?: () => void;
 }
 
+/** shows a dialog, `content` is html: build it using {@link formatHTML} */
 export function showDialog(
   title: string,
   content: string,
   buttons: DialogButton[]
 ): void {
-  const dialogContent = `\
+  const dialogContent = formatHTML`\
       <div class="modal is-active">\
         <div class="modal-background"></div>\
         <div class="modal-card">\
@@ -21,7 +24,7 @@ export function showDialog(
             <button class="delete" aria-label="close"></button>\
           </header>\
           <section class="modal-card-body">\
-            ${content}\
+            ${raw(content)}\
           </section>\
           <footer class="modal-card-foot">\
             <div class="level">\
@@ -43,7 +46,7 @@ export function showDialog(
   // Add all the buttons
   for (const index in buttons) {
     const button = buttons[index];
-    $(`<button class="button">${button.name}</button>`)
+    $(formatHTML`<button class="button">${button.name}</button>`)
       .click(() => {
         button.callback?.();
         // destroy modal dialog after callback, see #528
