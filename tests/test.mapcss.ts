@@ -112,8 +112,20 @@ describe("MapCSS styles", () => {
 
   it("renders a text style as inline CSS", () => {
     const sl = styles("node {text: name; text-color: #123456;}", "node", {});
-    const css = TextStyle.prototype.textStyleAsCSS.call(sl.textStyles.default);
-    expect(css).toContain("color: #123456");
+    const element = document.createElement("div");
+    TextStyle.prototype.applyTextStyle.call(sl.textStyles.default, element);
+    expect(element.style.color).toBe("#123456");
+  });
+
+  it("doesn't let tags add further CSS properties", () => {
+    const sl = styles(
+      `node {text: name; text-color: eval("tag('colour')");}`,
+      "node",
+      {colour: "red;position:fixed"}
+    );
+    const element = document.createElement("div");
+    TextStyle.prototype.applyTextStyle.call(sl.textStyles.default, element);
+    expect(element.style.position).toBe("");
   });
 
   it("rejects malformed MapCSS", () => {

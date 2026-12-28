@@ -8,7 +8,7 @@ export {RuleChain} from "./RuleChain";
 export {RuleSet} from "./RuleSet";
 export {ShapeStyle} from "./ShapeStyle";
 export {ShieldStyle} from "./ShieldStyle";
-export {Style, type StyleValue, type Tags, styleString} from "./Style";
+export {Style, type StyleValue, type Tags, applyStyle} from "./Style";
 export {StyleChooser} from "./StyleChooser";
 export {StyleList, type SubpartStyles} from "./StyleList";
 export {TextStyle} from "./TextStyle";

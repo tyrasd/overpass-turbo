@@ -1,4 +1,4 @@
-import {Style, styleString} from "./Style";
+import {Style, applyStyle} from "./Style";
 
 /** The label drawn for a feature, and the shield it may sit on. */
 export class TextStyle extends Style {
@@ -56,14 +56,14 @@ export class TextStyle extends Style {
   text: string | null = null;
 
   /**
-   * Renders this style as an inline CSS `style` attribute value.
+   * Applies this style to an element as inline CSS.
    *
    * Styles reach the map as plain objects copied out of a `StyleList`, so this
    * is called with `Function.prototype.call` on something that is not
    * necessarily a `TextStyle` instance.
    */
-  textStyleAsCSS(this: Partial<TextStyle>): string {
-    return styleString({
+  applyTextStyle(this: Partial<TextStyle>, element: HTMLElement): void {
+    applyStyle(element, {
       borderColor: this.shield_frame_color,
       borderStyle: this.shield_frame_color ? "solid" : null,
       borderWidth: this.shield_frame_width,

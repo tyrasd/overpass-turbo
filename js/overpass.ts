@@ -682,9 +682,9 @@ class Overpass {
                     tooltip.setContent(htmlentities(text));
                     tooltip._initLayout = function () {
                       L.Tooltip.prototype._initLayout.call(this);
-                      this._container.setAttribute(
-                        "style",
-                        TextStyle.prototype.textStyleAsCSS.call(stl)
+                      TextStyle.prototype.applyTextStyle.call(
+                        stl,
+                        this._container
                       );
                     };
                     layer.bindTooltip(tooltip);

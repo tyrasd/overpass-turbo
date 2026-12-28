@@ -110,13 +110,21 @@ export class Style {
   }
 }
 
-/** Serialises a style declaration to an inline CSS `style` attribute value. */
-export function styleString(style: Partial<CSSStyleDeclaration>) {
-  return Object.entries(style)
-    .filter(([_key, value]) => value !== null && value !== undefined)
-    .map(
-      ([key, value]) =>
-        `${key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}: ${value}`
-    )
-    .join(";");
+/**
+ * Applies a style declaration to an element.
+ *
+ * The properties are set one by one: values can stem from the tags of a
+ * feature, and must not be able to add further properties.
+ */
+export function applyStyle(
+  element: HTMLElement,
+  style: Partial<CSSStyleDeclaration>
+): void {
+  for (const [key, value] of Object.entries(style)) {
+    if (value === null || value === undefined) continue;
+    element.style.setProperty(
+      key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`),
+      String(value)
+    );
+  }
 }
