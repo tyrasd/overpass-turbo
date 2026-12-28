@@ -1,9 +1,9 @@
 import tag2link from "tag2link/index.json";
 
 import {showDialog} from "./dialog";
+import {htmlentities} from "./html";
 import i18n from "./i18n";
 import {loadObject} from "./josmRemoteControl";
-import {htmlentities} from "./misc";
 import settings from "./settings";
 
 const _tag2link = tag2link.filter(

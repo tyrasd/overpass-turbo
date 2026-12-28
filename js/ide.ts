@@ -26,11 +26,12 @@ import {
   ffs_repair_search,
   FfsRepairError
 } from "./ffs";
+import {htmlentities} from "./html";
 import {requestJson, requestText} from "./httpRequest";
 import i18n from "./i18n";
 import * as josm from "./josmRemoteControl";
 import LocationFilter from "./leaflet.locationfilter";
-import {Base64, htmlentities, lzw_encode, lzw_decode} from "./misc";
+import {Base64, lzw_encode, lzw_decode} from "./misc";
 import OsmNamesProvider from "./osmnames";
 import overpass, {type QueryLang} from "./overpass";
 import {fetchInstances, type OverpassInstance} from "./overpass-servers";

@@ -4,10 +4,11 @@ import * as L from "leaflet";
 
 import configs from "./configs";
 import L_GeoJsonNoVanish, {type RenderMode} from "./GeoJsonNoVanish";
+import {htmlentities} from "./html";
 import {HttpError, request} from "./httpRequest";
 import i18n from "./i18n";
 import {RuleSet, TextStyle} from "./jsmapcss";
-import {htmlentities, yieldToBrowser} from "./misc";
+import {yieldToBrowser} from "./misc";
 import L_OSM4Leaflet from "./OSM4Leaflet";
 import {editInJosm, featurePopupContent} from "./popup";
 import settings from "./settings";
