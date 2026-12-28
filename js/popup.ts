@@ -1,4 +1,3 @@
-import $ from "jquery";
 import tag2link from "tag2link/index.json";
 
 import {showDialog} from "./dialog";
@@ -11,19 +10,24 @@ const _tag2link = tag2link.filter(
   (i) => !i.url.startsWith("https://unavatar.now.sh")
 );
 
-// event delegation for JOSM edit links
-$(document).on("click", "a.josm-edit", function (e) {
-  e.preventDefault();
-  const objects = $(this).attr("data-objects");
-  loadObject(objects).catch((error) => {
+/**
+ * Loads the given objects (e.g. `n1,w2`) in JOSM, and displays an error if it
+ * cannot be reached. Returns whether JOSM accepted them.
+ */
+export async function editInJosm(objects: string): Promise<boolean> {
+  try {
+    await loadObject(objects);
+    return true;
+  } catch (error) {
     console.error("JOSM remote control load_object failed", error);
     showDialog(
       i18n.t("error.remote.title"),
       `<p>${i18n.t("error.remote.not_found")}</p>`,
       [{name: i18n.t("dialog.dismiss")}]
     );
-  });
-});
+    return false;
+  }
+}
 
 function editLink(type: string, id: string): string {
   if (settings.editor_preference === "josm") {

@@ -5,11 +5,10 @@ import * as L from "leaflet";
 import configs from "./configs";
 import L_GeoJsonNoVanish, {type RenderMode} from "./GeoJsonNoVanish";
 import {HttpError, request} from "./httpRequest";
-import {loadObject} from "./josmRemoteControl";
 import {RuleSet, TextStyle} from "./jsmapcss";
 import {htmlentities, yieldToBrowser} from "./misc";
 import L_OSM4Leaflet from "./OSM4Leaflet";
-import {featurePopupContent} from "./popup";
+import {editInJosm, featurePopupContent} from "./popup";
 import settings from "./settings";
 
 export type QueryLang = "xml" | "OverpassQL" | "SQL";
@@ -95,6 +94,13 @@ class Overpass {
   stats;
   timestamp;
   timestampAreas;
+
+  /** Removes a feature from the map, along with the point standing in for it. */
+  hideLayer(layer: L.Layer & {placeholder?: L.Layer}) {
+    const baseLayer = this.osmLayer.getBaseLayer();
+    if (layer.placeholder) baseLayer.removeLayer(layer.placeholder);
+    baseLayer.removeLayer(layer);
+  }
 
   private fire(name, ...handler_args) {
     if (typeof this.handlers[name] != "function") return undefined;
@@ -674,7 +680,7 @@ class Overpass {
                     };
                     layer.bindTooltip(tooltip);
                   }
-                  layer.on("click", function (e) {
+                  layer.on("click", async function (e) {
                     // Direct open mode: open directly in configured editor
                     if (settings.direct_open) {
                       const t = feature.properties.type;
@@ -688,23 +694,17 @@ class Overpass {
                               : "";
                       if (prefix && feature.properties.id) {
                         if (settings.editor_preference === "josm") {
-                          loadObject(`${prefix}${feature.properties.id}`);
+                          const loaded = await editInJosm(
+                            `${prefix}${feature.properties.id}`
+                          );
+                          if (!loaded) return;
                         } else {
                           window.open(
                             `//www.openstreetmap.org/edit?${t}=${feature.properties.id}`,
                             "_blank"
                           );
                         }
-                        if (settings.hide_on_edit) {
-                          const {placeholder} = layer as L.Layer & {
-                            placeholder?: L.CircleMarker;
-                          };
-                          overpass.osmLayer
-                            .getBaseLayer()
-                            .removeLayer(placeholder || layer);
-                          if (placeholder)
-                            overpass.osmLayer.getBaseLayer().removeLayer(layer);
-                        }
+                        if (settings.hide_on_edit) overpass.hideLayer(layer);
                         return;
                       }
                     }

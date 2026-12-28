@@ -34,6 +34,7 @@ import {Base64, htmlentities, lzw_encode, lzw_decode} from "./misc";
 import OsmNamesProvider from "./osmnames";
 import overpass, {type QueryLang} from "./overpass";
 import {fetchInstances, type OverpassInstance} from "./overpass-servers";
+import {editInJosm} from "./popup";
 import Query from "./query";
 import settings from "./settings";
 import shortcuts, {Shortcut} from "./shortcuts";
@@ -1025,21 +1026,19 @@ class IDE {
         }
       }
     };
-    overpass.handlers["onPopupReady"] = function (p) {
+    overpass.handlers["onPopupReady"] = function (p: L.Popup) {
       p.openOn(ide.map);
       const el = p.getElement();
       if (el) {
-        el.querySelectorAll("a.edit-link").forEach((a) => {
-          a.addEventListener("click", () => {
+        el.querySelectorAll<HTMLElement>("a.edit-link").forEach((a) => {
+          a.addEventListener("click", async (e) => {
             ide.map.closePopup(p);
-            if (settings.hide_on_edit && p.layer) {
-              const layer = p.layer;
-              overpass.osmLayer
-                .getBaseLayer()
-                .removeLayer(layer.placeholder || layer);
-              if (layer.placeholder)
-                overpass.osmLayer.getBaseLayer().removeLayer(layer);
+            const {objects} = a.dataset; // set for JOSM only
+            if (objects) {
+              e.preventDefault();
+              if (!(await editInJosm(objects))) return;
             }
+            if (settings.hide_on_edit && p.layer) overpass.hideLayer(p.layer);
           });
         });
       }
