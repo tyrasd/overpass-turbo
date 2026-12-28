@@ -34,6 +34,7 @@ import {Base64, htmlentities, lzw_encode, lzw_decode} from "./misc";
 import OsmNamesProvider from "./osmnames";
 import overpass, {type QueryLang} from "./overpass";
 import {fetchInstances, type OverpassInstance} from "./overpass-servers";
+import {editInJosm} from "./popup";
 import Query from "./query";
 import settings from "./settings";
 import shortcuts, {Shortcut} from "./shortcuts";
@@ -1025,8 +1026,24 @@ class IDE {
         }
       }
     };
-    overpass.handlers["onPopupReady"] = function (p) {
+    overpass.handlers["onPopupReady"] = function (p: L.Popup) {
       p.openOn(ide.map);
+      const el = p.getElement();
+      if (el) {
+        el.querySelectorAll<HTMLElement>("a.edit-link").forEach((a) => {
+          a.addEventListener("click", async (e) => {
+            const {objects} = a.dataset; // set for JOSM only
+            if (objects) {
+              e.preventDefault();
+              if (!(await editInJosm(objects))) return;
+            }
+            if (settings.hide_on_edit && p.layer) {
+              ide.map.closePopup(p);
+              overpass.hideLayer(p.layer);
+            }
+          });
+        });
+      }
     };
 
     // close startup waiter
@@ -2494,6 +2511,11 @@ class IDE {
     )[0].checked = settings.use_rich_editor;
     $<HTMLInputElement>("#settings-dialog input[name=editor_width]")[0].value =
       settings.editor_width;
+    $<HTMLInputElement>("#settings-dialog input[name=direct_open]")[0].checked =
+      settings.direct_open;
+    $<HTMLInputElement>(
+      "#settings-dialog input[name=hide_on_edit]"
+    )[0].checked = settings.hide_on_edit;
     // map settings
     $<HTMLInputElement>("#settings-dialog input[name=tile_server]")[0].value =
       settings.tile_server;
@@ -2569,6 +2591,12 @@ class IDE {
       $("#editor").css("width", settings.editor_width);
       $("#dataviewer").css("left", settings.editor_width);
     }
+    settings.direct_open = $<HTMLInputElement>(
+      "#settings-dialog input[name=direct_open]"
+    )[0].checked;
+    settings.hide_on_edit = $<HTMLInputElement>(
+      "#settings-dialog input[name=hide_on_edit]"
+    )[0].checked;
     const prev_tile_server = settings.tile_server;
     settings.tile_server = $<HTMLInputElement>(
       "#settings-dialog input[name=tile_server]"
