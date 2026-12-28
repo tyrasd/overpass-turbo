@@ -6,6 +6,7 @@ import * as L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import "../css/map.css";
 import configs from "./configs";
+import i18n from "./i18n";
 import overpass from "./overpass";
 import Query from "./query";
 import {parseUrlParameters} from "./urlParameters";
@@ -167,7 +168,7 @@ $(document).ready(() => {
   // overpass functionality
   overpass.handlers["onEmptyMap"] = (empty_msg) => {
     $(
-      `<div id="map_blank" style="z-index:700; display:block; position:absolute; top:50px; width:100%; text-align:center; background-color:#eee; opacity: 0.8;">This map intentionally left blank. <small>(${empty_msg})</small></div>`
+      `<div id="map_blank" style="z-index:700; display:block; position:absolute; top:50px; width:100%; text-align:center; background-color:#eee; opacity: 0.8;">${i18n.t("map.intentionally_blank")} <small>(${i18n.t(empty_msg)})</small></div>`
     ).appendTo("#map");
   };
   if (settings.silent) {
@@ -185,14 +186,10 @@ $(document).ready(() => {
     };
   } else {
     overpass.handlers["onAjaxError"] = (errmsg) => {
-      alert(
-        `An error occured during the execution of the overpass query!\n${errmsg}`
-      );
+      alert(`${i18n.t("error.ajax.expl")}\n${errmsg}`);
     };
     overpass.handlers["onQueryError"] = (errmsg) => {
-      alert(
-        `An error occured during the execution of the overpass query!\nThis is what overpass API returned:\n${errmsg}`
-      );
+      alert(`${i18n.t("error.query.expl")}\n${errmsg}`);
     };
   }
   overpass.handlers["onGeoJsonReady"] = () => {
