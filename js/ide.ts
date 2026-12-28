@@ -1203,11 +1203,9 @@ class IDE {
       {name: i18n.t("dialog.cancel")}
     ];
 
-    const content =
-      `<p>` +
-      `<span class="fas fa-exclamation-triangle" style="float:left; margin:1px 7px 20px 0;"></span>${i18n.t(
-        "dialog.delete_query.expl"
-      )}: &quot;<i>${ex}</i>&quot;?</p>`;
+    const content = formatHTML`<p><span class="fas fa-exclamation-triangle" style="float:left; margin:1px 7px 20px 0;"></span>${i18n.t(
+      "dialog.delete_query.expl"
+    )}: &quot;<i>${ex}</i>&quot;?</p>`;
     showDialog(i18n.t("dialog.delete_query.title"), content, dialog_buttons);
   }
   removeExampleSync(query: SyncedQuery, self: HTMLElement): void {
@@ -1228,7 +1226,7 @@ class IDE {
       }
     ];
 
-    const content = `<p><span class="fas fa-exclamation-triangle" style="float:left; margin:1px 7px 20px 0;"></span>${i18n.t(
+    const content = formatHTML`<p><span class="fas fa-exclamation-triangle" style="float:left; margin:1px 7px 20px 0;"></span>${i18n.t(
       "dialog.delete_query.expl-osm"
     )}: &quot;<i>${query.name}</i>&quot;?</p>`;
     showDialog(i18n.t("dialog.delete_query.title"), content, dialog_buttons);
@@ -1358,7 +1356,7 @@ class IDE {
   }
   onSaveSumbit() {
     const name = $<HTMLInputElement>("#save-dialog input[name=save]")[0].value;
-    settings.saves[htmlentities(name)] = {
+    settings.saves[name] = {
       overpass: this.getRawQuery(),
       type: "saved_query"
     };
