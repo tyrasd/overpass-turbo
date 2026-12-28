@@ -1,0 +1,2 @@
+import"./modulepreload-polyfill-BonPLR5H.js";new URLSearchParams(location.search).has(`code`)&&(new BroadcastChannel(`osm-api-auth-complete`).postMessage(location.href),window.close());
+//# sourceMappingURL=land-CekxZMlf.js.map
