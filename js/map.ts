@@ -186,14 +186,10 @@ $(document).ready(() => {
     };
   } else {
     overpass.handlers["onAjaxError"] = (errmsg) => {
-      alert(
-        `An error occured during the execution of the overpass query!\n${errmsg}`
-      );
+      alert(`${i18n.t("error.ajax.expl")}\n${errmsg}`);
     };
     overpass.handlers["onQueryError"] = (errmsg) => {
-      alert(
-        `An error occured during the execution of the overpass query!\nThis is what overpass API returned:\n${errmsg}`
-      );
+      alert(`${i18n.t("error.query.expl")}\n${errmsg}`);
     };
   }
   overpass.handlers["onGeoJsonReady"] = () => {
