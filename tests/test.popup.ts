@@ -1,5 +1,6 @@
-import {describe, expect, it} from "vite-plus/test";
+import {afterEach, describe, expect, it} from "vite-plus/test";
 
+import i18n from "../js/i18n";
 import {featurePopupContent} from "../js/popup";
 
 describe("featurePopupContent", () => {
@@ -72,5 +73,36 @@ describe("featurePopupContent", () => {
       }
     };
     expect(featurePopupContent(feature)).toMatchSnapshot();
+  });
+});
+
+describe("featurePopupContent in another language", () => {
+  afterEach(() => {
+    i18n.td = {};
+  });
+
+  it("translates the headings", () => {
+    i18n.td = {
+      "popup.way": "Weg",
+      "popup.tags": "Attribute",
+      "popup.relations": "Relationen",
+      "popup.metadata": "Metadaten",
+      "popup.coordinates": "Koordinaten"
+    };
+    const popup = featurePopupContent({
+      type: "Feature",
+      properties: {
+        type: "way",
+        id: 1,
+        tags: {highway: "path"},
+        relations: [{rel: 2, reltags: {}}],
+        meta: {version: "1"}
+      },
+      geometry: {type: "Point", coordinates: [0, 0]}
+    });
+    const div = document.createElement("div");
+    div.innerHTML = popup;
+    const headings = [...div.querySelectorAll(".t")].map((e) => e.textContent);
+    expect(headings).toEqual(Object.values(i18n.td));
   });
 });
