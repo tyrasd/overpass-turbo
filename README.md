@@ -52,6 +52,24 @@ Development is done in the _master_ branch, stable releases are marked with git 
 3. `pnpm build` for a minified build in `./dist`
 4. `pnpm preview` to serve the production build locally
 
+### deployment
+
+Any web server can serve `./dist`. The pages contain a Content Security Policy, the following has to be set up on the server, e.g. for Apache (with `mod_headers`):
+
+```apache
+# in the virtual host for port 80
+Redirect permanent / https://overpass-turbo.eu/
+
+# in the virtual host for port 443
+Header always set Strict-Transport-Security "max-age=31536000"
+Header always set X-Content-Type-Options "nosniff"
+Header always set Referrer-Policy "strict-origin-when-cross-origin"
+# map.html is meant to be embedded by other websites
+<LocationMatch "^/(index\.html|land\.html)?$">
+  Header always set Content-Security-Policy "frame-ancestors 'self'"
+</LocationMatch>
+```
+
 ### test & lint
 
 - `pnpm test` runs the [Vitest](https://vitest.dev/) test suite
