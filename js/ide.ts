@@ -235,7 +235,7 @@ class IDE {
       if (typeof abortCallback == "function") {
         this.onAbort = abortCallback;
         const aborter = $(
-          `<span id="aborter">&nbsp;(<a href="#">${i18n.t("waiter.abort")}</a>)</span>`
+          `<span id="aborter">&nbsp;(<a href="#">${i18n.t("dialog.abort")}</a>)</span>`
         ).on("click", () => {
           this.abort();
           return false;

@@ -307,7 +307,6 @@
   "waiter.export_as_image": "exporting as image...",
   "waiter.calling_api": "calling Overpass API interpreter",
   "waiter.calling_sql_server": "calling SQL Server",
-  "waiter.abort": "abort",
   "waiter.aborting": "aborting",
   "waiter.parse_url_parameters": "parse url parameters",
   "waiter.initialize_page": "initialize page",
