@@ -32,6 +32,8 @@ $(document).ready(() => {
   window.addEventListener(
     "message",
     async (evt) => {
+      // only the embedding page may run queries
+      if (evt.source !== parent) return;
       const data = typeof evt.data === "string" ? JSON.parse(evt.data) : {};
       if (data.cmd === "update_map") {
         settings.code["overpass"] = data.value[0];

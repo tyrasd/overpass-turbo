@@ -28,6 +28,11 @@ To download the latest translations from Transifex, run `tx pull --all` using th
 _overpass turbo_ can be linked from other applications by using [URL parameters](https://wiki.openstreetmap.org/wiki/Overpass_turbo/Development#URL_Parameters).
 For example, one can provide a query to load, set the initial map location, or instruct turbo to load a [template](https://wiki.openstreetmap.org/wiki/Overpass_turbo/Templates).
 
+### embedding
+
+`map.html?Q=…` shows the result of a query, and can be embedded by any website using an `<iframe>`.
+It posts the query and its result to the embedding page, which in turn can run further queries by posting `{"cmd": "update_map", "value": ["<query>"]}` as a JSON string. Messages of other windows are ignored.
+
 ### geocoding
 
 Two geocoders are used, both behind the common interface in `js/geocoding.ts`:
