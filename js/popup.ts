@@ -124,7 +124,7 @@ function metaValue(k: string, v: string): string {
 }
 
 function listItem(k: string, value: string): string {
-  return formatHTML`<li><span class="is-family-monospace">${k} = ${raw(value)}</span></li>`;
+  return formatHTML`<li><span class="is-family-monospace"><span class="tag-key" dir="auto">${k}</span> = <span class="tag-value" dir="auto">${raw(value)}</span></span></li>`;
 }
 
 export function featurePopupContent(feature: GeoJSON.Feature) {
