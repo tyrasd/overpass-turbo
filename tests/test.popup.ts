@@ -147,6 +147,42 @@ describe("featurePopupContent with untrusted data", () => {
       expect(div.innerHTML).toContain("&lt;img");
     }
   });
+  it("sets the text direction of each key and value separately", () => {
+    const div = document.createElement("div");
+    div.innerHTML = featurePopupContent({
+      type: "Feature",
+      properties: {
+        type: "node",
+        id: 1,
+        tags: {
+          name: "רחוב 44;49",
+          route_ref: "44;49א;66",
+          website: "https://example.org/",
+          empty: ""
+        },
+        meta: {user: "משתמש"}
+      },
+      geometry: {type: "Point", coordinates: [0, 0]}
+    });
+    const items = [...div.querySelectorAll("li")];
+    expect(
+      items.map((li) => {
+        const key = li.querySelector('.tag-key[dir="auto"]');
+        const value = li.querySelector('.tag-value[dir="auto"]');
+        return [key?.textContent, value?.textContent];
+      })
+    ).toEqual([
+      ["name", "רחוב 44;49"],
+      ["route_ref", "44;49א;66"],
+      ["website", "https://example.org/"],
+      ["empty", ""],
+      ["user", "משתמש"]
+    ]);
+    expect(div.querySelector(".tag-value a")?.getAttribute("href")).toBe(
+      "https://example.org/"
+    );
+    expect(items[0].textContent).toBe("name = רחוב 44;49");
+  });
   it("links repeated urls", () => {
     const url = "http://a.org/onclick=alert(1)//x";
     expect(links("note", `${url} ${url}`)).toEqual([
