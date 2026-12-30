@@ -228,6 +228,7 @@ class Overpass {
             is_error =
               is_error ||
               (typeof data == "string" && // html coded error messages
+                /<html\b/i.test(data) &&
                 data.indexOf("Error") != -1 &&
                 data.indexOf("<script") == -1 && // detect output="custom" content
                 data.indexOf("<h2>Public Transport Stops</h2>") == -1); // detect output="popup" content
