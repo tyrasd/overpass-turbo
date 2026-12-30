@@ -9,7 +9,7 @@ import type {QueryLang} from "./overpass";
  * The parts of an OverpassQL query whose text must not be mistaken for a
  * statement: comments, string literals and overpass turbo shortcuts.
  */
-const opaqueQL =
+export const opaqueQL =
   /\/\*[\s\S]*?\*\/|\/\/[^\n]*|"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|{{[\s\S]*?}}/g;
 
 /**

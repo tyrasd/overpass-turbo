@@ -142,6 +142,38 @@ describe("ide.query", () => {
       await expect(ide.getQuery()).resolves.toBe(example.outp);
     }
   });
+  // shortcuts which are functions, like {{geocodeArea:…}}
+  it.each([
+    // not run in comments
+    ["// {{area:bad}}->.a;\n{{area:ok}}->.a;", "// ->.a;\narea(1)->.a;"],
+    ["{{area:ok}};\n/*\n{{area:bad}}\n{{area:bad}} */", "area(1);\n/*\n\n */"],
+    ["// don't\n{{area:ok}}; // {{area:bad}}", "// don't\narea(1); // "],
+    [
+      "{{style:\n}}<a>don't</a>//{{area:ok}}<!-- don't {{area:bad}} -->",
+      "\n<a>don't</a>//area(1)<!-- don't  -->"
+    ],
+    // run behind anything which only looks like a comment
+    [
+      `nwr[a="\\"//"][b='/*']({{area:ok}});/**/`,
+      `nwr[a="\\"//"][b='/*'](area(1));/**/`
+    ],
+    [
+      "{{data:overpass,server=https://a.example/}}{{//b=1}}{{area:ok}};",
+      "area(1);"
+    ],
+    // not checked in SQL
+    ["{{data:sql}}-- don't\n'//', {{area:ok}}", "-- don't\n'//', area(1)"],
+    // constants and plain values are replaced everywhere
+    ["// {{a=1}}{{b}}\n{{a}}", "// 2\n1"]
+  ])("expand %j to %j", async (inp, outp) => {
+    const area = async (name: string) => {
+      if (name !== "ok") throw new Error(name);
+      return "area(1)";
+    };
+    ide.codeEditor.getValue = () => inp;
+    await ide.getQuery({}); // the editor does this too, it sets the language
+    await expect(ide.getQuery({area, b: "2"})).resolves.toBe(outp);
+  });
   // {{data:…,server=…}}
   it("only accepts http(s) servers", async () => {
     const setServer = async (server: string) => {
