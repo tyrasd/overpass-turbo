@@ -1121,7 +1121,8 @@ class IDE {
     );
     query = await this.queryParser.parse(
       query,
-      _shortcuts ? _shortcuts : shortcuts()
+      _shortcuts ? _shortcuts : shortcuts(),
+      this.getQueryLang()
     );
     // parse mapcss declarations
     let mapcss = "";
@@ -1153,7 +1154,7 @@ class IDE {
   getQueryLang(): QueryLang {
     if (this.data_source && this.data_source.mode == "sql") return "SQL";
     const q = this.getRawQuery()
-      .replace(/{{.*?}}/g, "")
+      .replace(/{{[\s\S]*?}}/g, "")
       .trim();
     if (q.match(/^</)) return "xml";
     else return "OverpassQL";

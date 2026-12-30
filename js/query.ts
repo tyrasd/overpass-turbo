@@ -1,11 +1,27 @@
 // query parser module
+import {opaqueQL} from "./autorepair";
+import type {QueryLang} from "./overpass";
 import type {Shortcut} from "./shortcuts";
+
+/** Whether the text at the given index of a query is commented out. */
+function isCommentedOut(query: string, index: number, lang: QueryLang) {
+  // (SQL is left alone, as the place lookups have no SQL form)
+  if (lang == "SQL") return false;
+  const parts = lang == "xml" ? /<!--[\s\S]*?-->/g : opaqueQL;
+  for (const part of query.matchAll(parts)) {
+    if (part.index > index) break;
+    if (part.index + part[0].length > index)
+      return /^(\/\/|\/\*|<!--)/.test(part[0]);
+  }
+  return false;
+}
 
 export default class parser {
   statements: Record<string, string>;
   async parse(
     query: string,
     shortcuts: Record<string, Shortcut>,
+    lang: QueryLang = "OverpassQL",
     _found_statements?: Record<string, string>
   ): Promise<string> {
     // 1. get user defined constants
@@ -38,7 +54,9 @@ export default class parser {
       const shortcut = shortcuts[s_name];
       if (shortcut !== undefined) {
         // these shortcuts can also be functions, like {{date:-1day}}
-        if (typeof shortcut === "function") {
+        // (which are not run in comments, as a failing one stops the query)
+        if (typeof shortcut !== "function") s_replace = shortcut;
+        else if (!isCommentedOut(query, s.index, lang)) {
           const res = await shortcut(s_instr);
           const seed = Math.round(Math.random() * Math.pow(2, 22)); // todo: use some kind of checksum of s_instr if possible
           shortcuts[`__statement__${s_name}__${seed}`] = res;
@@ -47,8 +65,8 @@ export default class parser {
             () => `{{__statement__${s_name}__${seed}:${s_instr}}}`
           );
           // recursively call the parser with updated shortcuts
-          return this.parse(query, shortcuts, this.statements);
-        } else s_replace = shortcut;
+          return this.parse(query, shortcuts, lang, this.statements);
+        }
       }
       // remove statement, but preserve number of newlines
       const lc = s_instr.split(/\r?\n|\r/).length;
