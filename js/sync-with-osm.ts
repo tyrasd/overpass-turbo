@@ -102,17 +102,17 @@ async function loadQueries(): Promise<{
       `preference[k="${configs.settingNamespace}_query_${i}_0"]`
     );
     if (!pref_elem) continue;
-    const first_chunk = pref_elem.getAttribute("v").split("&");
-    const length = +first_chunk[0].slice(2);
-    const name = first_chunk[1].slice(2);
-    let query = first_chunk[2].slice(2);
+    let value = pref_elem.getAttribute("v");
+    const length = +value.slice(2, value.indexOf("&"));
     for (let j = 1; j < length; j++) {
-      query += dom
+      value += dom
         .querySelector(
           `preference[k="${configs.settingNamespace}_query_${i}_${j}"]`
         )
         .getAttribute("v");
     }
+    // the name may contain "&", while the url-encoded query does not
+    const [, name, query] = value.match(/&n=(.*)&q=(.*)$/);
     queries.push({
       name: name,
       query: query
@@ -136,12 +136,12 @@ async function saveQuery(new_query: QueryUpdate): Promise<void> {
   let is_new: boolean | number = true;
   existing_queries.forEach((q, idx) => {
     if (q.name == new_query.name) {
-      q.query = new_query.query;
+      if (!new_query.deleteMe) q.query = new_query.query;
       is_new = idx;
     }
   });
   if (is_new === true) {
-    existing_queries.push(new_query);
+    if (!new_query.deleteMe) existing_queries.push(new_query);
   } else if (new_query.deleteMe) {
     existing_queries.splice(is_new as number, 1);
   }
@@ -154,11 +154,11 @@ async function saveQuery(new_query: QueryUpdate): Promise<void> {
     const q = existing_queries[i];
     if (q.name.length > 200)
       throw new Error("query name too long to be saved on osm.org");
-    const numParts = Math.ceil((q.query.length + q.name.length + 8) / 255);
+    let queryStr = `&n=${q.name}&q=${q.query}`;
+    // the "p=N" prefix takes up another 3 characters
+    const numParts = Math.ceil((queryStr.length + 3) / 255);
     if (numParts > 9) throw new Error("query too long to be saved on osm.org");
-    let queryStr = `p=${numParts}`;
-    queryStr += `&n=${q.name}`;
-    queryStr += `&q=${q.query}`;
+    queryStr = `p=${numParts}${queryStr}`;
     // split into chunks of max 255 characters length
     const chunks = queryStr.match(/.{1,255}/g);
 
